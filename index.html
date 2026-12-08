@@ -451,7 +451,7 @@ function renderSuggested(){
   V.suggestBox.replaceChildren();
   if(!S.ownerUid||S.isAdmin)return;
   const items=S.suggest.map(p=>({p,r:S.byId[p.recipeId]})).filter(x=>x.r)
-    .sort((a,b)=>((a.p.day||9)-(b.p.day||9))||a.r.title.localeCompare(b.r.title));
+    .sort((a,b)=>((a.p.day?dayPos(a.p.day):9)-(b.p.day?dayPos(b.p.day):9))||a.r.title.localeCompare(b.r.title));
   if(!items.length)return;
   const left=items.filter(x=>!inPlan(x.r.id));
   V.suggestBox.append(h("div",{class:"suggest"},
@@ -464,8 +464,11 @@ function renderSuggested(){
       btn("small"+(inPlan(r.id)?"":" primary"),inPlan(r.id)?"check":"plus",inPlan(r.id)?"In my week":"Add",{onclick:()=>toggleWeek(r)}))))));
 }
 const DAYNAMES=["Any day","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+/* Saved day numbers stay 1=Mon … 7=Sun; the week is shown Sunday to Saturday. */
+const DAY_ORDER=[7,1,2,3,4,5,6];
+const dayPos=n=>DAY_ORDER.indexOf(n);
 function weekDates(){
-  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));
+  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());
   return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x});
 }
 function weekRange(ds){
@@ -527,7 +530,7 @@ function openMenu(anchor,items){
 /* ---------- my week ---------- */
 function mealRow(p,r){
   const a=ratingsFor(r.id),cur=p.day||0;
-  const dayItems=()=>[{label:"Move to"},...DAYNAMES.map((n,i)=>({label:n,icon:cur===i?"check":null,onSelect:()=>setDay(r.id,i)}))];
+  const dayItems=()=>[{label:"Move to"},...[0,...DAY_ORDER].map(i=>({label:DAYNAMES[i],icon:cur===i?"check":null,onSelect:()=>setDay(r.id,i)}))];
   return h("li",{class:"meal"},
     thumb(r),
     h("div",{class:"meal-text"},
@@ -543,7 +546,7 @@ function mealRow(p,r){
 function renderWeek(){
   renderSuggested();
   const ds=weekDates(),t=new Date();t.setHours(0,0,0,0);
-  const todayIdx=ds.findIndex(d=>d.getTime()===t.getTime())+1;
+  const tp=ds.findIndex(d=>d.getTime()===t.getTime()),todayIdx=tp<0?0:DAY_ORDER[tp];
   const items=S.plan.map(p=>({p,r:S.byId[p.recipeId]})).filter(x=>x.r);
   const byDay=d=>items.filter(x=>(x.p.day||0)===d).sort((a,b)=>a.r.title.localeCompare(b.r.title));
   const covered=new Set(items.map(x=>x.p.day||0).filter(Boolean)).size;
@@ -569,8 +572,8 @@ function renderWeek(){
   if(loose.length)V.weekDays.append(h("section",{class:"day"},
     h("h3",{class:"day-head"},h("span",{class:"day-name",text:"Any day"})),
     h("ul",{class:"meals"},loose.map(({p,r})=>mealRow(p,r)))));
-  for(let i=1;i<=7;i++){
-    const d=ds[i-1],list=byDay(i),isToday=i===todayIdx;
+  for(const i of DAY_ORDER){
+    const d=ds[dayPos(i)],list=byDay(i),isToday=i===todayIdx;
     V.weekDays.append(h("section",{class:"day"+(isToday?" today":""),"aria-label":DAYNAMES[i]},
       h("h3",{class:"day-head"},
         h("span",{class:"day-name",text:DAYNAMES[i]}),
