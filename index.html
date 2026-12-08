@@ -156,7 +156,7 @@ const DAYS=["Any day","Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.95 6.1 6.55.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6-4.8-4.6 6.55-.9z"/></svg>';
 const UNIT={tablespoon:"tbsp",tablespoons:"tbsp",tbsp:"tbsp",tbs:"tbsp",teaspoon:"tsp",teaspoons:"tsp",tsp:"tsp",cup:"cup",cups:"cup",ounce:"oz",ounces:"oz",oz:"oz",pound:"lb",pounds:"lb",lb:"lb",lbs:"lb",gram:"g",grams:"g",g:"g",kilogram:"kg",kilograms:"kg",kg:"kg",milliliter:"ml",milliliters:"ml",ml:"ml",liter:"l",liters:"l",l:"l",clove:"clove",cloves:"clove",can:"can",cans:"can"};
 
-const S={me:null,myName:"",isAdmin:false,ownerUid:null,tab:"week",sort:"mine",q:"",tag:"",hidePantry:false,
+const S={me:null,myName:"",isAdmin:false,ownerUid:null,planUid:null,tab:"week",sort:"mine",q:"",tag:"",hidePantry:false,
   recipes:[],byId:{},rmap:{},plan:[],suggest:[],checks:new Set(),extras:[],names:{},
   ready:false,failed:false,overlay:null,detail:null,confirmClear:0};
 const V={};
@@ -224,8 +224,9 @@ async function loadAll(){
     S.ownerUid=admins.length?admins[0].id:null;
     const mine=prof.data.find(p=>p.id===S.me);
     S.isAdmin=!!(mine&&mine.is_admin);S.myName=(mine&&mine.display_name)||"";
-    S.plan=plan.data.filter(p=>p.user_id===S.me).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
-    S.suggest=S.ownerUid&&S.ownerUid!==S.me?plan.data.filter(p=>p.user_id===S.ownerUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
+    S.planUid=S.isAdmin&&S.ownerUid?S.ownerUid:S.me;
+    S.plan=plan.data.filter(p=>p.user_id===S.planUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
+    S.suggest=S.ownerUid&&!S.isAdmin?plan.data.filter(p=>p.user_id===S.ownerUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
     S.checks=new Set(chk.data.map(x=>x.item_key));
     S.extras=ext.data.map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
     S.ready=true;S.failed=false;
@@ -298,31 +299,31 @@ const inPlan=rid=>S.plan.some(p=>p.recipeId===rid);
 async function toggleWeek(r){
   const on=inPlan(r.id);
   await mutate(()=>{if(on)S.plan=S.plan.filter(p=>p.recipeId!==r.id);else S.plan.push({id:r.id,recipeId:r.id,day:0})},
-    ()=>on?sb.from("week_plan").delete().match({user_id:S.me,recipe_id:r.id}):sb.from("week_plan").upsert({user_id:S.me,recipe_id:r.id,day:0}));
+    ()=>on?sb.from("week_plan").delete().match({user_id:S.planUid,recipe_id:r.id}):sb.from("week_plan").upsert({user_id:S.planUid,recipe_id:r.id,day:0}));
 }
 async function setDay(rid,day){
   await mutate(()=>{const p=S.plan.find(x=>x.recipeId===rid);if(p)p.day=day},
-    ()=>sb.from("week_plan").update({day}).match({user_id:S.me,recipe_id:rid}));
+    ()=>sb.from("week_plan").update({day}).match({user_id:S.planUid,recipe_id:rid}));
 }
 async function suggest(){
   const have=new Set(S.plan.map(p=>p.recipeId));const need=5-have.size;
   if(need<=0){toast("Your week already has 5 or more recipes.");return}
   const pool=S.recipes.filter(r=>!have.has(r.id)).map(r=>{const a=ratingsFor(r.id);return{r,score:(a.n?a.avg:3.2)+Math.random()*.9}}).sort((a,b)=>b.score-a.score).slice(0,need);
   if(!pool.length){toast("Add some recipes first.");return}
-  const ok=await mutate(null,()=>sb.from("week_plan").upsert(pool.map(x=>({user_id:S.me,recipe_id:x.r.id,day:0}))));
+  const ok=await mutate(null,()=>sb.from("week_plan").upsert(pool.map(x=>({user_id:S.planUid,recipe_id:x.r.id,day:0}))));
   if(ok)toast(`Added ${pool.length} pick${pool.length>1?"s":""}. Remove any you don't want.`);
 }
 async function useSuggested(){
   const todo=S.suggest.filter(p=>S.byId[p.recipeId]&&!inPlan(p.recipeId));
   if(!todo.length)return;
-  const ok=await mutate(null,()=>sb.from("week_plan").upsert(todo.map(p=>({user_id:S.me,recipe_id:p.recipeId,day:p.day||0}))));
+  const ok=await mutate(null,()=>sb.from("week_plan").upsert(todo.map(p=>({user_id:S.planUid,recipe_id:p.recipeId,day:p.day||0}))));
   if(ok)toast(`Added ${todo.length} recipe${todo.length>1?"s":""} to your week.`);
 }
 async function clearWeek(){
   if(Date.now()-S.confirmClear>4000){S.confirmClear=Date.now();renderWeek();setTimeout(renderWeek,4100);return}
   S.confirmClear=0;
   await mutate(()=>{S.plan=[];S.checks=new Set();S.extras=[]},
-    ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.me),sb.from("checked_items").delete().eq("user_id",S.me),sb.from("extra_items").delete().eq("user_id",S.me)]));
+    ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.planUid),sb.from("checked_items").delete().eq("user_id",S.me),sb.from("extra_items").delete().eq("user_id",S.me)]));
 }
 function weekLabel(){
   const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));
@@ -429,7 +430,7 @@ function recipeCard(r){
 
 function renderSuggested(){
   V.suggestBox.replaceChildren();
-  if(!S.ownerUid||S.ownerUid===S.me)return;
+  if(!S.ownerUid||S.isAdmin)return;
   const items=S.suggest.map(p=>({p,r:S.byId[p.recipeId]})).filter(x=>x.r)
     .sort((a,b)=>((a.p.day||9)-(b.p.day||9))||a.r.title.localeCompare(b.r.title));
   if(!items.length)return;
@@ -444,7 +445,7 @@ function renderSuggested(){
       h("button",{type:"button",class:"btn small"+(inPlan(r.id)?"":" primary"),text:inPlan(r.id)?"In my week":"Add",onclick:()=>toggleWeek(r)}))))));
 }
 function renderWeek(){
-  document.getElementById("week-label").textContent=weekLabel()+(S.isAdmin?" · everyone sees your plan as the suggested week":"");
+  document.getElementById("week-label").textContent=weekLabel()+(S.isAdmin?" · shared with the other admins and shown to everyone as the suggested week":"");
   renderSuggested();
   const clr=document.getElementById("btn-clear");
   const armed=Date.now()-S.confirmClear<=4000;
@@ -666,7 +667,7 @@ async function start(session){
   const id=session&&session.user?session.user.id:null;
   if(startedFor===id)return;
   startedFor=id;
-  S.me=id;S.ready=false;S.plan=[];S.suggest=[];S.checks=new Set();S.extras=[];
+  S.me=id;S.planUid=id;S.ready=false;S.plan=[];S.suggest=[];S.checks=new Set();S.extras=[];
   closeOverlay();
   showTab(S.tab);
   if(id)await loadAll();
