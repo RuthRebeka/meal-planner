@@ -83,7 +83,8 @@ const ART = {
   nav: {
     week:    { file: null },   /* menu board */
     recipes: { file: null },   /* recipe book */
-    shop:    { file: null }    /* wicker basket */
+    shop:    { file: null },   /* wicker basket */
+    pantry:  { file: null }    /* kitchen cupboard */
   },
 
   /* kitchen utensils and extras, for future use */

@@ -498,3 +498,12 @@ body{background:var(--bg)}
 .field,input[type=search],select{background:var(--card);border-color:var(--frame-soft)}
 .progress{background:color-mix(in srgb,var(--frame) 18%,var(--card));border:1px solid var(--frame-soft);height:12px}
 .progress-fill{background:var(--herb)}
+
+/* ---------- pantry ---------- */
+.head-illo{flex:none;width:52px;height:52px}
+.cat-head.static{cursor:default}
+.cat-head.static:hover{background:var(--butter)}
+.item.static{cursor:default}
+.item.static:active{background:none}
+.have-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--frame-soft);border-radius:99px;background:var(--card);color:var(--herb-deep);font-size:.72rem;font-weight:600;vertical-align:middle}
+.tabs button{padding-left:2px;padding-right:2px;font-size:.8rem}
