@@ -378,7 +378,20 @@ function buildList(){
       if(!e.from.includes(r.title))e.from.push(r.title);
     }
   }
-  return[...map.values()];
+  return[...map.values()].filter(e=>!S.checks.has(hideKey(e.key)));
+}
+/* Items x'd off the list are remembered per week as "hide~<item>" in checked_items. */
+const hideKey=key=>"hide~"+ck(key);
+const hiddenKeys=()=>[...S.checks].filter(k=>k.startsWith("hide~"));
+async function hideItem(e){
+  const id=hideKey(e.key);
+  const ok=await mutate(()=>{S.checks.add(id)},()=>sb.from("checked_items").upsert({user_id:S.planUid,week_start:curWs(),item_key:id}));
+  if(ok)toast(`Removed ${e.name} from the list.`);
+}
+async function restoreHidden(){
+  const ks=hiddenKeys();if(!ks.length)return;
+  const ok=await mutate(()=>{ks.forEach(k=>S.checks.delete(k))},()=>sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",curWs()).in("item_key",ks));
+  if(ok)toast("Removed items are back on the list.");
 }
 function itemText(e){return[e.hasQty?fmtQty(e.qty):"",e.unit,e.name].filter(Boolean).join(" ")}
 async function toggleItem(e){
@@ -731,9 +744,11 @@ function renderShop(){
   if(V.prevLeft>0&&left===0)V.celebrateAt=Date.now();
   const cAge=Date.now()-(V.celebrateAt||0),celebrate=cAge<1300;V.prevLeft=left;V.lastDone=doneN;
   V.shopBody.replaceChildren();
+  const nHidden=hiddenKeys().length;
+  const restoreBtn=()=>nHidden?h("div",{class:"restore-row"},btn("small ghost","rotate-ccw",`Show ${nHidden} removed item${nHidden===1?"":"s"}`,{onclick:restoreHidden})):null;
   if(!total){
-    V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?"Everything here is already in your pantry. Turn off Skip pantry items to see it.":"Add recipes to your week and their ingredients show up here."}),
-      !S.plan.length&&btn("primary","book-open","Browse recipes",{onclick:()=>showTab("recipes")})));
+    V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?(nHidden?"You removed everything on this list.":"Everything here is already in your pantry. Turn off Skip pantry items to see it."):"Add recipes to your week and their ingredients show up here."}),
+      !S.plan.length&&btn("primary","book-open","Browse recipes",{onclick:()=>showTab("recipes")})),restoreBtn());
     return;
   }
   const row=e=>{
@@ -746,7 +761,8 @@ function renderShop(){
         h("span",{class:"item-text"},h("span",{class:"name"},e.name,!e.done&&!e.extra&&inPantry(e.name)&&h("span",{class:"have-tag",text:"in pantry"})),
           (e.from.length||e.extra)&&h("span",{class:"from",text:e.extra?"Added by hand":e.from.join(", ")})),
         qty&&h("span",{class:"qty",text:qty})),
-      e.extra&&h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x")));
+      e.extra?h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x"))
+        :h("button",{type:"button",class:"x","aria-label":`Remove ${e.name} from the list`,onclick:()=>hideItem(e)},ico("x")));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
     tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
@@ -765,6 +781,7 @@ function renderShop(){
         ico("chevron-down","chev")),
       open&&h("ul",{class:"items"},its.map(row))));
   }
+  const rb=restoreBtn();if(rb)V.shopBody.append(rb);
 }
 
 function renderPantry(){
