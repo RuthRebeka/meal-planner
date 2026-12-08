@@ -25,6 +25,7 @@
 
 <div class="overlay" id="overlay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Recipe"></div></div>
 
+<script src="art.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 "use strict";
@@ -112,6 +113,10 @@ bowl:'<path class="il-line" d="M24 11c-3 4 3 6 0 10M32 8c-3 4 3 7 0 12M40 11c-3 
 tomato:'<circle class="il-terra" cx="32" cy="38" r="20"/><path class="il-hl" d="M19 38c0-5 3-9 7-11"/><path class="il-herb" d="M20 24c5-.5 8-2 12-6 4 4 7 5.500 12 6-4 2-7 3.500-12 8-5-4.500-8-6-12-8z"/><path class="il-line" d="M32 18v-7"/>',
 sprig:'<path class="il-line" d="M32 59V12"/><path class="il-herb" d="M32 46c-10 0-16-6-17-14 10 0 17 5 17 14z"/><path class="il-herb" d="M32 38c10 0 16-6 17-14-10 0-17 5-17 14z"/><path class="il-herb" d="M32 25c-6-3-8-8-7-14 6 3 8 8 7 14z"/><path class="il-herb" d="M32 56c8 0 13-5 14-11-8 0-14 4-14 11z"/>'
 };
+ILLO.basket='<path class="il-line" d="M17 29c0-17 30-17 30 0"/><path class="il-wicker" d="M7 29h50l-5 25a4 4 0 0 1-4 3H16a4 4 0 0 1-4-3z"/><path class="il-line" d="M11 39h42M14 48h36M23 30l2 26M32 30v26M41 30l-2 26"/>';
+ILLO.board='<rect class="il-wood" x="7" y="6" width="50" height="52" rx="8"/><rect class="il-paper" x="13" y="12" width="38" height="40" rx="4"/><path class="il-line" d="M19 23h26M19 32h26M19 41h16"/><path class="il-star" d="M46 38l1.600 3.300 3.600.5-2.600 2.500.6 3.600-3.200-1.700-3.200 1.700.6-3.600-2.600-2.500 3.600-.5z"/>';
+ILLO.book='<path class="il-herb" d="M6 13c9-3 18-2 26 3v39c-8-5-17-6-26-3z"/><path class="il-paper" d="M58 13c-9-3-18-2-26 3v39c8-5 17-6 26-3z"/><path class="il-line" d="M38 25h13M38 33h13M38 41h9"/><path class="il-honey" d="M20 6h7v14l-3.500-3L20 20z"/>';
+ILLO.sparkle='<path class="il-honey" d="M32 4l5 18 18 5-18 5-5 18-5-18-18-5 18-5z"/>';
 const svgEl=(inner,vb,cls)=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox",vb);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");s.setAttribute("class",cls);s.innerHTML=inner;return s};
 const ico=(name,cls)=>svgEl(ICONS[name]||"","0 0 24 24","ico"+(cls?" "+cls:""));
 const illo=(name,cls)=>svgEl(ILLO[name]||"","0 0 64 64","illo"+(cls?" "+cls:""));
@@ -124,6 +129,14 @@ function artBox(r,cls){
   if(src)box.append(h("img",{src,alt:"",loading:"lazy",decoding:"async"}));
   else box.append(h("div",{class:"plate","aria-hidden":"true"},illo(illoFor(r.id))));
   return box;
+}
+/* Ingredient picture from the registry (art.js); a tidy aisle icon stands in until the art exists. */
+function ingArt(name,section){
+  const holder=h("span",{class:"ing-art","aria-hidden":"true"});
+  const place=()=>holder.replaceChildren(ico((SHOP_META[section]||SHOP_META.Other).icon));
+  const src=ART.ingredientSrc(name);
+  if(src){const im=h("img",{src,alt:"",loading:"lazy",decoding:"async"});im.onerror=place;holder.append(im)}else place();
+  return holder;
 }
 const fmtMin=m=>{const hr=Math.floor(m/60),mm=m%60;return hr?`${hr} h${mm?" "+mm+" min":""}`:`${m} min`};
 const timeText=r=>{const t=(r.prep||0)+(r.cook||0);return t?fmtMin(t):""};
@@ -301,11 +314,13 @@ function buildList(){
 function itemText(e){return[e.hasQty?fmtQty(e.qty):"",e.unit,e.name].filter(Boolean).join(" ")}
 async function toggleItem(e){
   if(e.extra){
+    if(!e.checked)S.pop={id:"x"+e.id,at:Date.now()};
     await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.checked=!x.checked},
       ()=>sb.from("extra_items").update({checked:!e.checked}).eq("id",e.id));
     return;
   }
   const id=ck(e.key),has=S.checks.has(id);
+  if(!has)S.pop={id:"i"+id,at:Date.now()};
   await mutate(()=>{if(has)S.checks.delete(id);else S.checks.add(id)},
     ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,item_key:id}));
 }
@@ -340,9 +355,11 @@ function buildViews(){
   V.progressFill=h("span",{class:"progress-fill"});
   V.progress=h("div",{class:"progress",role:"progressbar","aria-label":"Shopping list progress","aria-valuemin":"0","aria-valuemax":"100","aria-valuenow":"0"},V.progressFill);
   V.progressText=h("div",{class:"progress-text"});
+  V.basketCount=h("span",{class:"basket-count"});
+  V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},illo("basket"),V.basketCount);
   V.shopBody=h("div",{class:"shop-body"});
   V.shop=h("section",{},
-    h("div",{class:"shop-head"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),
+    h("div",{class:"shop-head"},h("div",{},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),V.basket),
     h("div",{class:"progress-wrap"},V.progress,V.progressText),
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry staples"),
@@ -591,7 +608,12 @@ function renderShop(){
   document.getElementById("shop-sub").textContent=total?(left?`${left} item${left===1?"":"s"} left`:"Everything is checked off"):"";
   V.progress.hidden=V.progressText.hidden=!total;
   V.progressFill.style.width=pct+"%";V.progress.setAttribute("aria-valuenow",String(pct));
-  V.progressText.textContent=total?`${doneN} of ${total} done`:"";
+  V.progressText.textContent=total?`${doneN} of ${total} in your basket`:"";
+  V.basket.hidden=!total;V.basketCount.textContent=total?String(doneN):"";
+  V.basket.setAttribute("aria-label",`Basket: ${doneN} of ${total} collected`);
+  if(V.lastDone!==undefined&&doneN>V.lastDone){V.basket.classList.remove("bump");void V.basket.offsetWidth;V.basket.classList.add("bump")}
+  if(V.prevLeft>0&&left===0)V.celebrateAt=Date.now();
+  const cAge=Date.now()-(V.celebrateAt||0),celebrate=cAge<1300;V.prevLeft=left;V.lastDone=doneN;
   V.shopBody.replaceChildren();
   if(!total){
     V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?"Everything here is a pantry staple. Turn off the skip option to see it.":"Add recipes to your week and their ingredients show up here."}),
@@ -600,15 +622,19 @@ function renderShop(){
   }
   const row=e=>{
     const qty=[e.hasQty?fmtQty(e.qty):"",e.unit].filter(Boolean).join(" ");
-    return h("li",{class:"shop-item"+(e.done?" checked":"")},
+    const pid=(e.extra?"x"+e.id:"i"+ck(e.key)),age=S.pop&&S.pop.id===pid?Date.now()-S.pop.at:1e9;
+    return h("li",{class:"shop-item"+(e.done?" checked":"")+(age<700?" pop":""),style:age<700?`--pop-delay:-${age}ms`:null},
       h("button",{type:"button",class:"item","aria-pressed":e.done?"true":"false","aria-label":e.extra?e.name:itemText(e),onclick:()=>toggleItem(e)},
         h("span",{class:"box","aria-hidden":"true"},ico("check")),
+        ingArt(e.name,e.section),
         h("span",{class:"item-text"},h("span",{class:"name",text:e.name}),
           (e.from.length||e.extra)&&h("span",{class:"from",text:e.extra?"Added by hand":e.from.join(", ")})),
         qty&&h("span",{class:"qty",text:qty})),
       e.extra&&h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x")));
   };
-  if(!left)V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("sprig","empty-art"),h("p",{text:"All checked off. Nice."})));
+  if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
+    illo("basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
+    celebrate&&h("div",{class:"sparkles","aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("span",{class:"sp s"+i,style:`animation-delay:${i*60-cAge}ms`},illo("sparkle"))))));
   for(const sec of SHOP_ORDER){
     const all=rows.filter(e=>e.section===sec);
     if(!all.length)continue;
@@ -834,7 +860,12 @@ S.hidePantry=lsGet("mp-hide-pantry")==="1";
 S.hideDone=lsGet("mp-hide-done")==="1";
 try{S.collapsed=new Set(JSON.parse(lsGet("mp-collapsed")||"[]"))}catch{S.collapsed=new Set()}
 buildViews();
-document.querySelectorAll(".nav-ico").forEach(n=>n.replaceChildren(ico(n.dataset.i)));
+const NAV_ILLO={week:"board",recipes:"book",shop:"basket"};
+document.querySelectorAll(".tabs button").forEach(b=>{
+  const t=b.dataset.tab,n=b.querySelector(".nav-ico"),src=ART.navSrc(t);
+  const fallback=()=>n.replaceChildren(illo(NAV_ILLO[t],"nav-illo"));
+  if(src){const im=h("img",{src,alt:"",class:"nav-img"});im.onerror=fallback;n.replaceChildren(im)}else fallback();
+});
 document.getElementById("brand-mark").replaceChildren(illo("bowl"));
 
 if(!window.supabase||SUPABASE_URL.startsWith("PASTE_")||SUPABASE_ANON_KEY.startsWith("PASTE_")){

@@ -1,0 +1,135 @@
+/* =====================================================================
+   ILLUSTRATION REGISTRY: the one place to add or swap artwork.
+
+   To add a picture:
+   1. Put a transparent PNG (square, about 512x512, art centred) in images/art/
+   2. Set that entry's `file` below, e.g.  onion: {file:"onion.png", ...}
+   Nothing else needs to change. Entries with file:null show a tidy
+   placeholder until their art exists.
+
+   `aliases` lists other names that should use the same picture. Names are
+   normalised first (lower case, plurals and words such as "diced",
+   "chopped", "yellow", "fresh" are removed), so "diced yellow onions"
+   already matches "onion". Only add aliases for genuinely different words.
+   ===================================================================== */
+const ART = {
+  base: "images/art/",
+
+  /* grocery and ingredient pictures, keyed by the normalised main name */
+  ingredients: {
+    onion:      { file: null, aliases: ["shallot", "scallion", "green onion", "spring onion"] },
+    garlic:     { file: null, aliases: ["garlic clove"] },
+    tomato:     { file: null, aliases: ["cherry tomato", "roma tomato", "grape tomato"] },
+    potato:     { file: null, aliases: ["russet potato", "yukon gold potato", "new potato"] },
+    carrot:     { file: null, aliases: [] },
+    celery:     { file: null, aliases: [] },
+    "bell pepper": { file: null, aliases: ["capsicum", "sweet pepper"] },
+    broccoli:   { file: null, aliases: ["broccoli floret"] },
+    mushroom:   { file: null, aliases: ["cremini", "button mushroom", "portobello"] },
+    spinach:    { file: null, aliases: ["baby spinach"] },
+    lettuce:    { file: null, aliases: ["romaine", "iceberg", "salad greens"] },
+    cucumber:   { file: null, aliases: [] },
+    lemon:      { file: null, aliases: ["lemon juice"] },
+    lime:       { file: null, aliases: ["lime juice"] },
+    apple:      { file: null, aliases: [] },
+    banana:     { file: null, aliases: [] },
+    pea:        { file: null, aliases: ["green pea", "frozen pea"] },
+    bean:       { file: null, aliases: ["black bean", "kidney bean", "green bean", "white bean"] },
+    basil:      { file: null, aliases: [] },
+    parsley:    { file: null, aliases: [] },
+    cilantro:   { file: null, aliases: ["coriander"] },
+    thyme:      { file: null, aliases: ["rosemary", "oregano", "sage"] },
+    chicken:    { file: null, aliases: ["chicken breast", "chicken thigh", "chicken drumstick", "chicken tender"] },
+    beef:       { file: null, aliases: ["ground beef", "steak", "chuck roast", "beef roast", "stew meat"] },
+    pork:       { file: null, aliases: ["pork chop", "pork loin", "ham", "ground pork"] },
+    bacon:      { file: null, aliases: [] },
+    sausage:    { file: null, aliases: ["italian sausage", "kielbasa"] },
+    meatball:   { file: null, aliases: [] },
+    shrimp:     { file: null, aliases: ["prawn"] },
+    salmon:     { file: null, aliases: ["fish fillet", "cod", "tilapia"] },
+    egg:        { file: null, aliases: [] },
+    milk:       { file: null, aliases: ["buttermilk", "half and half"] },
+    butter:     { file: null, aliases: [] },
+    cheese:     { file: null, aliases: ["cheddar", "mozzarella", "parmesan", "swiss", "provolone", "cream cheese", "feta"] },
+    cream:      { file: null, aliases: ["heavy cream", "whipping cream", "sour cream"] },
+    yogurt:     { file: null, aliases: [] },
+    bread:      { file: null, aliases: ["roll", "bun", "baguette", "sandwich bread", "pita", "naan"] },
+    tortilla:   { file: null, aliases: ["taco shell", "wrap"] },
+    pasta:      { file: null, aliases: ["spaghetti", "fettuccine", "penne", "macaroni", "noodle", "linguine"] },
+    rice:       { file: null, aliases: [] },
+    flour:      { file: null, aliases: ["breadcrumb", "panko", "cornstarch"] },
+    sugar:      { file: null, aliases: ["brown sugar", "honey"] },
+    salt:       { file: null, aliases: ["kosher salt", "sea salt"] },
+    pepper:     { file: null, aliases: ["black pepper"] },
+    oil:        { file: null, aliases: ["olive oil", "vegetable oil", "canola oil", "cooking spray"] },
+    broth:      { file: null, aliases: ["stock", "chicken broth", "beef broth", "bouillon"] },
+    sauce:      { file: null, aliases: ["marinara", "pasta sauce", "tomato sauce", "salsa", "gravy", "alfredo sauce", "bbq sauce", "hot sauce", "soy sauce", "ketchup", "mustard", "mayo", "mayonnaise"] },
+    spice:      { file: null, aliases: ["paprika", "cumin", "chili powder", "cinnamon", "seasoning", "italian seasoning", "garlic powder", "onion powder"] }
+  },
+
+  /* grocery aisle pictures, keyed by the saved section name */
+  categories: {
+    "Meat & Seafood": { file: null },
+    "Produce":        { file: null },
+    "Dairy & Eggs":   { file: null },
+    "Bakery":         { file: null },
+    "Pantry":         { file: null },
+    "Spices":         { file: null },
+    "Frozen":         { file: null },
+    "Other":          { file: null }
+  },
+
+  /* bottom navigation pictures, keyed by tab name */
+  nav: {
+    week:    { file: null },   /* menu board */
+    recipes: { file: null },   /* recipe book */
+    shop:    { file: null }    /* wicker basket */
+  },
+
+  /* kitchen utensils and extras, for future use */
+  utensils: {},
+
+  /* words dropped before matching, so "diced yellow onions" -> "onion" */
+  drop: ("fresh frozen canned dried ground minced diced chopped sliced shredded grated crushed cubed peeled " +
+    "large small medium extra boneless skinless lean low sodium reduced fat unsalted salted whole organic " +
+    "yellow white red green sweet baby ripe thick thin cooked uncooked plain optional about of and or for to taste " +
+    "tbsp tsp cup cups oz lb lbs can cans package packages bag bags").split(" ")
+};
+
+/* ---------- lookup (no need to edit below) ---------- */
+(function () {
+  const singular = w => w.length > 3 && /ies$/.test(w) ? w.replace(/ies$/, "y")
+    : /(oes|ches|shes|sses|xes)$/.test(w) ? w.replace(/es$/, "")
+    : w.length > 3 && /s$/.test(w) && !/(ss|us)$/.test(w) ? w.slice(0, -1) : w;
+  const words = s => String(s || "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean).map(singular);
+  const dropSet = new Set(ART.drop.map(singular));
+  const normalize = s => words(s).filter(w => !dropSet.has(w)).join(" ");
+
+  const index = new Map();      /* normalised phrase -> key */
+  const add = (phrase, key) => { const n = normalize(phrase); if (n && !index.has(n)) index.set(n, key); };
+  for (const [key, v] of Object.entries(ART.ingredients)) {
+    add(key, key);
+    (v.aliases || []).forEach(a => add(a, key));
+  }
+  const keys = [...index.keys()].sort((a, b) => b.length - a.length);
+
+  /* Returns the registry key for an ingredient name, or "" if there is none. */
+  ART.keyFor = function (name) {
+    const n = normalize(name);
+    if (!n) return "";
+    if (index.has(n)) return index.get(n);
+    /* a known phrase appears inside the name ("garlic clove, crushed" -> garlic) */
+    const padded = " " + n + " ";
+    for (const k of keys) if (padded.includes(" " + k + " ")) return index.get(k);
+    /* last word is a known word ("roasted red pepper" -> pepper) */
+    const last = n.split(" ").pop();
+    return index.get(last) || "";
+  };
+  ART.normalize = normalize;
+
+  const url = file => file && /^[A-Za-z0-9._-]+$/.test(file) ? ART.base + file : "";
+  /* Picture URL, or "" when the art has not been added yet. */
+  ART.ingredientSrc = name => { const k = ART.keyFor(name); return k ? url(ART.ingredients[k].file) : ""; };
+  ART.categorySrc = sec => url((ART.categories[sec] || {}).file);
+  ART.navSrc = tab => url((ART.nav[tab] || {}).file);
+})();
