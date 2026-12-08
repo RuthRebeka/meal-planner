@@ -333,7 +333,7 @@ async function addExtra(name,section){
 function buildViews(){
   V.suggestBox=h("div");
   V.weekHead=h("div",{class:"week-head"});
-  V.weekDays=h("div",{class:"days"});
+  V.weekDays=h("div",{class:"days board"});
   V.week=h("section",{},V.weekHead,V.suggestBox,V.weekDays);
   V.q=h("input",{class:"field",type:"search",id:"q",placeholder:"Search recipes or ingredients","aria-label":"Search recipes",oninput:e=>{S.q=e.target.value;renderRecipes()}});
   V.sort=h("select",{class:"field",id:"sort","aria-label":"Sort recipes",onchange:e=>{S.sort=e.target.value;renderRecipes()}});
@@ -388,6 +388,7 @@ function recipeCard(r){
   const a=ratingsFor(r.id),on=inPlan(r.id),t=timeText(r);
   return h("li",{class:"rcard"},
     h("div",{class:"rcard-art"},
+      (r.tags||[])[0]&&h("span",{class:"rcard-tag",text:r.tags[0]}),
       h("button",{type:"button",class:"art-btn",tabindex:"-1","aria-hidden":"true",onclick:()=>openDetail(r.id)},artBox(r)),
       h("button",{type:"button",class:"plan-btn"+(on?" on":""),"aria-pressed":on?"true":"false",
         "aria-label":on?`Remove ${r.title} from my week`:`Add ${r.title} to my week`,title:on?"In your week":"Add to week",
@@ -714,6 +715,7 @@ function renderDetail(){
         h("button",{type:"button",class:"icon-btn","aria-label":"More servings",onclick:()=>setServ(n+1)},ico("plus")))),
     base&&n!==base&&h("p",{class:"hint",text:`Amounts scaled from ${base} serving${base===1?"":"s"}. Ingredients without an amount stay as written.`}),
     ings.length?h("ul",{class:"ing"},ings.map(i=>h("li",{},
+      ingArt(i.name,i.section),
       h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
       h("span",{class:"ing-name"},i.name,i.staple&&h("span",{class:"pantry-tag",text:"pantry"}))))):h("p",{class:"hint",text:"No ingredients saved."}),
     h("h3",{text:"Instructions"}),
