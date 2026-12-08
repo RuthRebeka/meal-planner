@@ -719,3 +719,18 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .pan-qty-in{flex:none;width:8.5em;min-height:40px;padding:6px 10px;font-size:.95rem}
 .shop-item .item .pan-qty,.shop-item .item .pan-qty-in{margin-left:auto}
 .shop-item .item input.pan-qty-in{width:8.5em;flex:0 0 8.5em;min-width:0}
+
+/* ---------- Link accounts sheet ---------- */
+.link-lede{margin:4px 0 14px;line-height:1.45}
+.link-h{font-size:1.05rem;margin:18px 0 8px}
+.link-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.link-row{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.55);border:1px solid rgba(120,90,60,.18)}
+.link-row .avatar.sm{width:36px;height:36px;flex:0 0 36px;font-size:.95rem;pointer-events:none}
+.link-name{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.link-name strong{overflow-wrap:anywhere}
+.link-name .sub{font-size:.85rem;opacity:.75}
+.link-row .btn{min-height:44px;flex:0 0 auto}
+.link-code-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.link-code{font:700 1.6rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em;padding:10px 14px;border-radius:12px;background:#fffaf0;border:2px dashed rgba(120,90,60,.4)}
+.link-code-row .btn{min-height:44px}
+.link-code-row input.link-code-in{flex:1 1 8em;min-width:0;max-width:12em;min-height:44px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
