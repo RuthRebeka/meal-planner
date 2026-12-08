@@ -26,7 +26,7 @@ const ART = {
     celery:     { file: null, aliases: [] },
     "bell pepper": { file: null, aliases: ["capsicum", "sweet pepper"] },
     broccoli:   { file: null, aliases: ["broccoli floret"] },
-    mushroom:   { file: null, aliases: ["cremini", "button mushroom", "portobello"] },
+    mushroom:   { file: "ing-mushroom.png", aliases: ["cremini", "button mushroom", "portobello"] },
     spinach:    { file: null, aliases: ["baby spinach"] },
     lettuce:    { file: null, aliases: ["romaine", "iceberg", "salad greens"] },
     cucumber:   { file: "ing-cucumber.png", aliases: [] },
