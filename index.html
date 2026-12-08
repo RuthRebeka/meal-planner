@@ -387,7 +387,8 @@ function buildViews(){
     h("h2",{text:"Plan the week, share the recipes"}),
     h("p",{text:"Sign in to save recipes, rate them, plan your own week and keep your own shopping list."}),
     h("button",{type:"button",class:"btn primary",id:"signin",text:"Continue with Google",onclick:signIn}),
-    h("p",{class:"hint",id:"landing-note"})));
+    h("p",{class:"hint",id:"landing-note"}),
+    h("p",{class:"hint"},h("a",{href:"privacy.html",text:"Privacy"})," · ",h("a",{href:"terms.html",text:"Terms"}))));
 }
 function showTab(t){
   S.tab=t;
