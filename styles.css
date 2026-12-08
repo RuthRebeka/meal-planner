@@ -615,3 +615,7 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .progress-row .basket{width:44px;height:44px;margin:-4px 0}
 .shop-controls{margin-top:-6px}
 .progress-row+.to-pantry{margin:8px 0 6px}
+/* banner art removed (Ruth): the floral label stands on its own, centered above each page */
+.hero-slot{position:static;padding:10px 0 4px}
+.hero-slot .week-title h2{width:clamp(220px,60vw,400px);font-size:clamp(1.05rem,4.8vw,2.1rem)}
+@media (min-width:900px){.hero-slot .week-title h2{width:400px;font-size:2.1rem}}
