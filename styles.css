@@ -569,3 +569,7 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 /* bigger banner title (Ruth, Dec 8) */
 .hero-slot .week-title h2{font-size:clamp(1.7rem,3.3vw,2.9rem);padding:6px 30px 9px;border-radius:30px}
 .hero-slot .sub{margin-top:14px;padding:4px 18px;font-size:clamp(1rem,1.5vw,1.3rem)}
+/* true center in the banner */
+.hero-slot{padding:0;align-items:center;justify-content:center}
+.hero-slot .week-title{display:flex;flex-direction:column;align-items:center}
+.hero-slot .sub{margin:12px 0 0}
