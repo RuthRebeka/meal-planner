@@ -210,7 +210,7 @@ async function loadAll(){
       sb.from("recipes").select("*").order("created_at",{ascending:false}),
       sb.from("ratings").select("*"),
       sb.from("week_plan").select("*"),
-      sb.from("checked_items").select("item_key"),
+      sb.from("checked_items").select("user_id,item_key"),
       sb.from("extra_items").select("*").order("created_at"),
       sb.from("profiles").select("*").order("created_at")
     ]);
@@ -227,8 +227,8 @@ async function loadAll(){
     S.planUid=S.isAdmin&&S.ownerUid?S.ownerUid:S.me;
     S.plan=plan.data.filter(p=>p.user_id===S.planUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
     S.suggest=S.ownerUid&&!S.isAdmin?plan.data.filter(p=>p.user_id===S.ownerUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
-    S.checks=new Set(chk.data.map(x=>x.item_key));
-    S.extras=ext.data.map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
+    S.checks=new Set(chk.data.filter(x=>x.user_id===S.planUid).map(x=>x.item_key));
+    S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
     S.ready=true;S.failed=false;
   }catch(e){S.failed=true;S.errMsg=(e&&(e.message||e.code))||String(e);console.error("loadAll failed",e)}
   schedule();
@@ -323,7 +323,7 @@ async function clearWeek(){
   if(Date.now()-S.confirmClear>4000){S.confirmClear=Date.now();renderWeek();setTimeout(renderWeek,4100);return}
   S.confirmClear=0;
   await mutate(()=>{S.plan=[];S.checks=new Set();S.extras=[]},
-    ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.planUid),sb.from("checked_items").delete().eq("user_id",S.me),sb.from("extra_items").delete().eq("user_id",S.me)]));
+    ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.planUid),sb.from("checked_items").delete().eq("user_id",S.planUid),sb.from("extra_items").delete().eq("user_id",S.planUid)]));
 }
 function weekLabel(){
   const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));
@@ -356,11 +356,11 @@ async function toggleItem(e){
   }
   const id=ck(e.key),has=S.checks.has(id);
   await mutate(()=>{if(has)S.checks.delete(id);else S.checks.add(id)},
-    ()=>has?sb.from("checked_items").delete().match({user_id:S.me,item_key:id}):sb.from("checked_items").insert({user_id:S.me,item_key:id}));
+    ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,item_key:id}));
 }
 async function addExtra(name,section){
   name=name.trim();if(!name)return false;
-  return mutate(null,()=>sb.from("extra_items").insert({name:name.slice(0,120),section}));
+  return mutate(null,()=>sb.from("extra_items").insert({user_id:S.planUid,name:name.slice(0,120),section}));
 }
 
 /* ---------- views ---------- */
