@@ -545,12 +545,12 @@ function renderWeek(){
     h("div",{class:"overview"},
       h("div",{class:"overview-main"},
         h("div",{class:"overview-count"},h("strong",{text:String(items.length)}),items.length===1?" meal planned":" meals planned"),
-        h("div",{class:"overview-sub",text:`${weekRange(ds)} · ${covered} of 7 days`})),
+        h("div",{class:"overview-sub",text:`${covered} of 7 days planned`})),
       h("button",{type:"button",class:"icon-btn","aria-label":"Who is this week shared with?","aria-haspopup":"menu",
         onclick:e=>openMenu(e.currentTarget,[{note:shareNote()}])},ico("info")),
       h("div",{class:"overview-actions"},
         btn("small","sparkles","Auto-plan week",{onclick:suggest}),
-        btn("small "+(armed?"danger":"ghost"),armed?"trash-2":"rotate-ccw",armed?"Tap again to clear week":"Start new week",{id:"btn-clear",onclick:clearWeek}))));
+        btn("small"+(armed?" danger":""),armed?"trash-2":"rotate-ccw",armed?"Tap again to clear week":"Start new week",{id:"btn-clear",onclick:clearWeek}))));
 
   V.weekDays.replaceChildren();
   const loose=byDay(0);
@@ -917,9 +917,11 @@ S.skipHave=lsGet("mp-skip-have")==="1";
 try{S.collapsed=new Set(JSON.parse(lsGet("mp-collapsed")||"[]"))}catch{S.collapsed=new Set()}
 buildViews();
 const NAV_ILLO={week:"board",recipes:"book",shop:"basket",pantry:"cupboard"};
+/* Crop each nav picture to its drawing so all four read at the same size. */
+const NAV_VB={board:"6 6 52 52",book:"6 4.5 52 52",basket:"8 12.5 48 48",cupboard:"6 6 52 52"};
 document.querySelectorAll(".tabs button").forEach(b=>{
   const t=b.dataset.tab,n=b.querySelector(".nav-ico"),src=ART.navSrc(t);
-  const fallback=()=>n.replaceChildren(illo(NAV_ILLO[t],"nav-illo"));
+  const fallback=()=>{const s=illo(NAV_ILLO[t],"nav-illo");s.setAttribute("viewBox",NAV_VB[NAV_ILLO[t]]);n.replaceChildren(s)};
   if(src){const im=h("img",{src,alt:"",class:"nav-img"});im.onerror=fallback;n.replaceChildren(im)}else fallback();
 });
 document.getElementById("brand-mark").replaceChildren(illo("bowl"));

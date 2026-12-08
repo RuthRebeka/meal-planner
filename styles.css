@@ -508,3 +508,25 @@ body{background:var(--bg)}
 .have-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--frame-soft);border-radius:99px;background:var(--card);color:var(--herb-deep);font-size:.72rem;font-weight:600;vertical-align:middle}
 .tabs button{padding-left:2px;padding-right:2px;font-size:.8rem}
 .to-pantry{margin:0 0 12px}.to-pantry[hidden]{display:none}
+
+/* ---------- My Week polish (Dec 2026) ---------- */
+/* gingham band follows the board's rounded inner corners */
+.board::before{border-radius:calc(var(--r-xl) - 5px) calc(var(--r-xl) - 5px) 0 0}
+@media (max-width:360px){.board::before{border-radius:calc(var(--r-xl) - 4px) calc(var(--r-xl) - 4px) 0 0}}
+/* days fill their row: empty "Add a meal" boxes and single meals stretch to match the neighbour */
+.board{align-items:stretch}
+.board .day{display:flex;flex-direction:column}
+.board .day>.meals{flex:1;align-content:stretch}
+.board .day>.meal-empty{flex:1}
+.board .day>*{min-width:0}
+/* today highlight stays inside its column */
+.board .day.today{margin:0}
+/* bottom nav: floating framed bar, same icon box and label line on every tab */
+.tabs{bottom:calc(env(safe-area-inset-bottom) + 10px);width:calc(100% - 20px);border:2px solid var(--frame);border-radius:22px;padding:6px;box-shadow:0 6px 20px rgba(41,56,46,.14)}
+.tabs .nav-ico{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none}
+.tabs .nav-label{line-height:1.2}
+.tabs .count{display:block;min-height:0;height:1.2em;line-height:1.2}
+.tabs .count:empty::before{content:"\00a0"}
+main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
+.toast{bottom:calc(env(safe-area-inset-bottom) + 100px)}
+.tabs .nav-illo{overflow:visible}
