@@ -89,6 +89,10 @@ textarea.field{min-height:96px;resize:vertical}
 .tagrow button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .plan-day{min-width:0}
 .plan-day select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 8px;min-height:36px}
+.card-head{display:flex;align-items:center;gap:12px}
+.card-text{display:grid;gap:6px;min-width:0}
+.thumb{flex:none;width:64px;height:64px;object-fit:contain;border-radius:12px;background:var(--bg)}
+.hero{display:block;width:140px;height:140px;object-fit:contain;margin:0 0 10px;border-radius:16px;background:var(--bg)}
 .suggest{background:var(--accent-soft);border-radius:18px;padding:14px;margin:6px 0 22px}
 .sug-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .sug-list li{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:12px;padding:8px 10px}
@@ -176,6 +180,7 @@ function h(tag,props,...kids){
 }
 const lsGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const imgSrc=u=>typeof u==="string"&&(/^images\/[A-Za-z0-9._-]+$/.test(u)||/^https:\/\/\S+$/.test(u))?u:"";
 const httpsOnly=u=>typeof u==="string"&&/^https:\/\/\S+$/.test(u)?u:"";
 
 let toastTimer=0;
@@ -211,7 +216,7 @@ async function loadAll(){
     ]);
     const e=bad([rec,rat,plan,chk,ext,prof]);
     if(e)throw e;
-    S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
+    S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
     S.byId=Object.fromEntries(S.recipes.map(r=>[r.id,r]));
     const m={};rat.data.forEach(x=>{(m[x.recipe_id]=m[x.recipe_id]||{})[x.user_id]=x.stars});S.rmap=m;
     S.names={};prof.data.forEach(p=>{S.names[p.id]=p.display_name||""});
@@ -260,6 +265,11 @@ function singular(w){
 }
 function normName(n){const p=String(n||"").toLowerCase().replace(/\s+/g," ").trim().split(" ");if(p.length)p[p.length-1]=singular(p[p.length-1]);return p.join(" ")}
 const ck=key=>key.replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,120)||"item";
+
+function thumb(r,cls){
+  const src=imgSrc(r.image);
+  return src?h("img",{class:cls||"thumb",src,alt:"",loading:"lazy",width:"64",height:"64"}):null;
+}
 
 /* ---------- ratings ---------- */
 function ratingsFor(rid){
@@ -403,11 +413,14 @@ function recipeCard(r){
   const a=ratingsFor(r.id),on=inPlan(r.id);
   const ingN=Array.isArray(r.ingredients)?r.ingredients.length:0;
   return h("li",{class:"card"},
-    h("button",{type:"button",class:"title",text:r.title,onclick:()=>openDetail(r.id)}),
-    h("div",{class:"meta"},
-      r.sample&&h("span",{class:"chip sample",text:"Sample"}),
-      (r.tags||[]).slice(0,4).map(t=>h("span",{class:"chip",text:t})),
-      h("span",{text:`${ingN} ingredient${ingN===1?"":"s"}`})),
+    h("div",{class:"card-head"},
+      thumb(r),
+      h("div",{class:"card-text"},
+        h("button",{type:"button",class:"title",text:r.title,onclick:()=>openDetail(r.id)}),
+        h("div",{class:"meta"},
+          r.sample&&h("span",{class:"chip sample",text:"Sample"}),
+          (r.tags||[]).slice(0,4).map(t=>h("span",{class:"chip",text:t})),
+          h("span",{text:`${ingN} ingredient${ingN===1?"":"s"}`})))),
     h("div",{class:"foot"},
       h("div",{},stars(a.mine,n=>rate(r.id,n)),
         h("div",{class:"rating-note",text:a.n?`Average ${a.avg.toFixed(1)} from ${a.n} rating${a.n>1?"s":""}`:"No ratings yet"})),
@@ -451,7 +464,7 @@ function renderWeek(){
   for(const{p,r}of items){
     const a=ratingsFor(r.id);
     V.weekList.append(h("li",{class:"card"},
-      h("button",{type:"button",class:"title",text:r.title,onclick:()=>openDetail(r.id)}),
+      h("div",{class:"card-head"},thumb(r),h("div",{class:"card-text"},h("button",{type:"button",class:"title",text:r.title,onclick:()=>openDetail(r.id)}))),
       h("div",{class:"foot"},
         h("div",{},stars(a.mine,n=>rate(r.id,n),{sm:true})),
         h("div",{class:"row"},
@@ -560,6 +573,7 @@ function renderDetail(){
   const raters=Object.entries(a.m).filter(([u])=>u!==S.me);
   sheet.replaceChildren(
     h("div",{class:"sheet-head"},h("h2",{text:r.title}),h("button",{type:"button",class:"btn small",text:"Close",onclick:closeOverlay})),
+    thumb(r,"hero"),
     h("div",{class:"meta row"},r.sample&&h("span",{class:"chip sample",text:"Sample"}),(r.tags||[]).map(t=>h("span",{class:"chip",text:t})),
       src&&h("a",{href:src,target:"_blank",rel:"noopener noreferrer",text:"Original recipe"})),
     h("h3",{text:"Ratings"}),
