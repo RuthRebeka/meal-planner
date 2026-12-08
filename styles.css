@@ -545,3 +545,5 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
 .board .day.today{position:relative;isolation:isolate;background:none;box-shadow:none;padding-top:16px}
 .board .day.today::before{content:"";position:absolute;inset:6px 0 0;z-index:-1;background:var(--butter);border-radius:var(--r-md);box-shadow:inset 0 0 0 1.5px var(--honey)}
 .board .day.today:first-child::before{inset:0}
+/* nav: icon and label only, no counts */
+.tabs .count{display:none}
