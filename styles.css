@@ -598,3 +598,15 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .shop-head img.head-illo{display:none}
 /* empty subtitle keeps its space so the label sits in the same spot on every tab */
 .hero-slot .sub.empty{visibility:hidden}
+/* cleanup: titles live in the banner, so the in-page heads collapse */
+.book-head,.shop-head{display:none}
+/* Recipes: tags scroll on the left, Add recipe sits at the end of the same row */
+.tag-bar{display:flex;align-items:center;gap:10px;margin:10px 0 8px}
+.tag-bar .tagrow{flex:1;min-width:0;margin:0;padding:2px 0 4px}
+.tag-bar .add-recipe{flex:none;min-height:44px;padding:8px 14px}
+@media (max-width:400px){.tag-bar .add-recipe{padding:8px 11px;font-size:.88rem}}
+/* Shopping: bag sits at the end of the progress bar */
+.progress-row{display:flex;align-items:center;gap:12px}
+.progress-col{flex:1;min-width:0}
+.progress-row .basket{width:48px;height:48px}
+.tag-bar .tagrow{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);padding-right:18px}

@@ -376,10 +376,9 @@ function buildViews(){
   V.list=h("ul",{class:"rgrid"});
   V.recipes=h("section",{},
     h("div",{class:"book-head"},
-      h("div",{class:"page-title"},h("h2",{text:"My Cookbook"}),h("div",{class:"sub",id:"recipes-sub"})),
-      btn("primary","plus","Add recipe",{onclick:()=>openForm(null)})),
+      h("div",{class:"page-title"},h("h2",{text:"My Cookbook"}),h("div",{class:"sub",id:"recipes-sub"}))),
     h("div",{class:"search search-lg"},ico("search"),V.q),
-    V.tags,
+    h("div",{class:"tag-bar"},V.tags,btn("primary add-recipe","plus","Add recipe",{onclick:()=>openForm(null)})),
     h("div",{class:"sortbar"},h("label",{for:"sort",text:"Sort by"}),V.sort),
     V.list);
   V.extraName=h("input",{class:"field",id:"extra-name",placeholder:"Add your own item, like paper towels","aria-label":"Add your own item"});
@@ -405,8 +404,8 @@ function buildViews(){
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
     V.panBody);
   V.shop=h("section",{},
-    h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),V.basket),
-    h("div",{class:"progress-wrap"},V.progress,V.progressText),V.toPantry,
+    h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"}))),
+    h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.toPantry,
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
       h("label",{class:"toggle",for:"hide-done"},V.hideDone,"Hide completed")),
