@@ -81,7 +81,7 @@ const ART = {
 
   /* bottom navigation pictures, keyed by tab name */
   nav: {
-    week:    { file: null },   /* menu board */
+    week:    { file: "nav-week-calendar.png" },   /* calendar (Ruth's art) */
     recipes: { file: null },   /* recipe book */
     shop:    { file: null },   /* wicker basket */
     pantry:  { file: null }    /* kitchen cupboard */
