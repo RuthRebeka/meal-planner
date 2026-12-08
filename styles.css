@@ -734,3 +734,29 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .link-code{font:700 1.6rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em;padding:10px 14px;border-radius:12px;background:#fffaf0;border:2px dashed rgba(120,90,60,.4)}
 .link-code-row .btn{min-height:44px}
 .link-code-row input.link-code-in{flex:1 1 8em;min-width:0;max-width:12em;min-height:44px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+
+/* ---------- Friends ---------- */
+#who .avatar{position:relative}
+.req-dot{position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#c4553f;border:2px solid #fffaf0}
+.friend-strip{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.fs-label{font-weight:700;font-size:.95rem}
+.fs-chips{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+.fs-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid rgba(120,90,60,.25);background:rgba(255,250,240,.9);font:inherit;color:inherit;cursor:pointer}
+.fs-chip:hover{background:#fff}
+.fs-chip .avatar.sm{width:34px;height:34px;font-size:.9rem;pointer-events:none}
+.fs-name{font-weight:600}
+.fs-n{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--sage);color:var(--herb-deep);font-size:.8rem;font-weight:700;display:grid;place-items:center}
+.link-row .icon-btn{width:44px;height:44px;flex:0 0 44px}
+.link-row .icon-btn.danger{color:#b2442f}
+.fw-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.fw-list .pick-row{align-items:center}
+.fw-list .meal-title{background:none;border:0;padding:0;font:inherit;font-weight:700;text-align:left;color:inherit;cursor:pointer;min-height:44px}
+.fw-empty{margin:18px 0}
+.fw-foot{margin-top:16px;display:flex;justify-content:center}
+.link-row{flex-wrap:wrap}
+.link-row .link-name{flex:1 1 8em}
+.link-acts{display:flex;gap:8px;align-items:center;margin-left:auto}
+.fw-list .pick-row{display:flex;gap:10px;min-width:0}
+.fw-list .meal-text{flex:1;min-width:0}
+.fw-list .pick-row>.btn{flex:0 0 auto}
+@media (max-width:420px){.fw-list .pick-row>.thumb,.fw-list .pick-row>.rthumb{display:none}}

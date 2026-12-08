@@ -118,6 +118,8 @@ const ICONS={
 "users":'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
 "copy":'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 "share-2":'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+"user-plus":'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+"heart":'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.5 5.5 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
 "external-link":'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
 };
 const ILLO={
@@ -208,6 +210,12 @@ async function loadAll(){
     if(ph.error){console.error("photos load failed",ph.error);ph={data:[]}}
     let sw={data:[]};try{sw=await sb.from("shared_weeks").select("*")}catch(x){sw={error:x}}
     if(sw.error){console.error("shared weeks load failed",sw.error);sw={data:[]}}
+    let fr={data:[]};try{fr=await sb.from("friendships").select("*")}catch(x){fr={error:x}}
+    if(fr.error){console.error("friends load failed",fr.error);fr={data:[]}}
+    const other=x=>x.requester===S.me?x.addressee:x.requester;
+    S.friends=(fr.data||[]).filter(x=>x.status==="accepted").map(other);
+    S.frIn=(fr.data||[]).filter(x=>x.status==="pending"&&x.addressee===S.me).map(x=>x.requester);
+    S.frOut=(fr.data||[]).filter(x=>x.status==="pending"&&x.requester===S.me).map(x=>x.addressee);
     S.sharedWeeks=new Set((sw.data||[]).map(x=>x.user_id+"|"+x.week_start));
     S.photos={};(ph.data||[]).forEach(x=>{if(imgSrc(x.url))(S.photos[x.recipe_id]=S.photos[x.recipe_id]||[]).push({id:x.id,url:x.url,user:x.user_id,at:Date.parse(x.created_at)||0})});
     S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
@@ -219,7 +227,7 @@ async function loadAll(){
     const mine=prof.data.find(p=>p.id===S.me);
     S.isAdmin=!!(mine&&mine.is_admin);S.myName=(mine&&mine.display_name)||"";
     S.planUid=(mine&&mine.household)||S.me;S.isOrganizer=S.isAdmin&&S.planUid===S.ownerUid;
-    S.houseOwner=S.planUid;S.house=prof.data.filter(p=>(p.household||p.id)===S.planUid).map(p=>p.id);
+    S.houseOwner=S.planUid;S.people=prof.data.map(p=>({id:p.id,household:p.household||null}));S.house=prof.data.filter(p=>(p.household||p.id)===S.planUid).map(p=>p.id);
     S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
     S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
     S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,qty:x.qty||""}));
@@ -522,8 +530,17 @@ function recipeCard(r){
         r.sample&&h("span",{class:"chip sample",text:"Sample"}))));
 }
 
+function friendStrip(){
+  const fs=friendList();if(!fs.length)return null;
+  return h("div",{class:"friend-strip"},h("span",{class:"fs-label",text:"Friends' weeks"}),
+    h("div",{class:"fs-chips"},fs.map(f=>{const n=friendMeals(f).length;
+      return h("button",{type:"button",class:"fs-chip",onclick:()=>openFriendWeek(f)},
+        h("span",{class:"avatar sm"},h("span",{text:(S.names[f]||"?").trim().charAt(0).toUpperCase()})),
+        h("span",{class:"fs-name",text:firstName(f)}),h("span",{class:"fs-n",text:n?String(n):"–","aria-label":n+" meals"}))})));
+}
 function renderSuggested(){
   V.suggestBox.replaceChildren();
+  const fsEl=friendStrip();if(fsEl)V.suggestBox.append(fsEl);
   if(!S.ownerUid||S.planUid===S.ownerUid)return;
   const items=S.suggest.map(p=>({p,r:S.byId[p.recipeId]})).filter(x=>x.r)
     .sort((a,b)=>((a.p.day?dayPos(a.p.day):9)-(b.p.day?dayPos(b.p.day):9))||a.r.title.localeCompare(b.r.title));
@@ -557,6 +574,72 @@ function shareNote(){
   if(S.isOrganizer)t+=" Everyone else sees a week as the Suggested week once you tap Share with family.";
   else if(S.ownerUid&&S.planUid!==S.ownerUid)t+=` The Suggested week comes from ${names([S.ownerUid])}.`;
   return t+" To share with someone, use Link accounts in your account menu.";
+}
+
+/* ---------- friends ---------- */
+const firstName=id=>(S.names[id]||"Someone").trim().split(/\s+/)[0];
+const planOf=id=>{const p=(S.people||[]).find(x=>x.id===id);return (p&&p.household)||id};
+const friendList=()=>(S.friends||[]).filter(f=>planOf(f)!==S.planUid).sort((a,b)=>(S.names[a]||"").localeCompare(S.names[b]||""));
+const friendMeals=f=>{const u=planOf(f),ws=curWs();return (S.rawPlan||[]).filter(p=>p.user_id===u&&rowWs(p)===ws&&S.byId[p.recipe_id])
+  .sort((a,b)=>((a.day?dayPos(a.day):-1)-(b.day?dayPos(b.day):-1))||S.byId[a.recipe_id].title.localeCompare(S.byId[b.recipe_id].title))};
+let FR={arm:null,busy:null};
+function openFriends(){FR={arm:null,busy:null};S.fweek=null;openOverlay("friends");renderFriends();document.getElementById("sheet").scrollTop=0}
+async function friendAct(uid,fn,msg){
+  if(FR.busy)return;FR.busy=uid;renderFriends();
+  const r=await sb.rpc(fn,{p_uid:uid});FR.busy=null;
+  if(r.error){toast("Could not save that. Check your connection and try again.");renderFriends();return}
+  await loadAll();if(msg)toast(msg);if(S.overlay==="friends")renderFriends();
+}
+function armRemove(uid){
+  if(FR.arm!==uid){FR.arm=uid;renderFriends();setTimeout(()=>{if(FR.arm===uid){FR.arm=null;if(S.overlay==="friends")renderFriends()}},4000);return}
+  FR.arm=null;friendAct(uid,"remove_friend","Removed.");
+}
+function personRow(id,...acts){
+  return h("li",{class:"link-row"},h("span",{class:"avatar sm"},h("span",{text:(S.names[id]||"?").trim().charAt(0).toUpperCase()})),
+    h("div",{class:"link-name"},h("strong",{text:S.names[id]||"Someone"})),h("div",{class:"link-acts"},...acts));
+}
+function renderFriends(){
+  const sheet=document.getElementById("sheet"),busy=id=>FR.busy===id;
+  const fs=friendList(),inc=S.frIn||[],out=new Set(S.frOut||[]),fset=new Set(S.friends||[]),inSet=new Set(inc);
+  const house=new Set(S.house||[S.me]);
+  const others=(S.people||[]).map(p=>p.id).filter(id=>id!==S.me&&!house.has(id)&&!fset.has(id)&&!inSet.has(id))
+    .sort((a,b)=>(S.names[a]||"").localeCompare(S.names[b]||""));
+  sheet.replaceChildren(
+    h("div",{class:"sheet-head"},h("h2",{text:"Friends"}),btn("small","x","Close",{onclick:closeOverlay})),
+    h("p",{class:"link-lede",text:"Friends can see each other's weekly plans and recipe photos. They can't change your plan."}),
+    inc.length?h("h3",{class:"link-h",text:"Friend requests"}):null,
+    inc.length?h("ul",{class:"link-list"},inc.map(id=>personRow(id,
+      btn("small primary","check",busy(id)?"…":"Accept",{disabled:busy(id),onclick:()=>friendAct(id,"add_friend","You're now friends with "+firstName(id)+".")}),
+      btn("small","x","Decline",{"aria-label":"Decline "+(S.names[id]||""),disabled:busy(id),onclick:()=>friendAct(id,"remove_friend",null)})))):null,
+    h("h3",{class:"link-h",text:"Your friends"}),
+    fs.length?h("ul",{class:"link-list"},fs.map(id=>personRow(id,
+      btn("small primary","calendar-days","See week",{onclick:()=>openFriendWeek(id)}),
+      h("button",{type:"button",class:"icon-btn"+(FR.arm===id?" danger":""),"aria-label":FR.arm===id?"Tap again to remove "+(S.names[id]||""):"Remove "+(S.names[id]||"")+" as a friend",
+        title:FR.arm===id?"Tap again to remove":"Remove friend",onclick:()=>armRemove(id)},ico(FR.arm===id?"trash-2":"x")))))
+      :h("p",{class:"hint",text:"No friends yet. Add someone below."}),
+    h("h3",{class:"link-h",text:"Add friends"}),
+    others.length?h("ul",{class:"link-list"},others.map(id=>personRow(id,
+      out.has(id)?btn("small","check",busy(id)?"…":"Requested",{title:"Tap to cancel",disabled:busy(id),onclick:()=>friendAct(id,"remove_friend","Request cancelled.")})
+        :btn("small primary","user-plus",busy(id)?"…":"Add",{"aria-label":"Add "+(S.names[id]||"")+" as a friend",disabled:busy(id),onclick:()=>friendAct(id,"add_friend","Request sent to "+firstName(id)+".")}))))
+      :h("p",{class:"hint",text:"Everyone on the app is already your friend or in your household. New people show up here after they sign in."}));
+}
+function openFriendWeek(id){S.fweek=id;openOverlay("fweek");renderFriendWeek();document.getElementById("sheet").scrollTop=0}
+function renderFriendWeek(){
+  const sheet=document.getElementById("sheet"),id=S.fweek,ms=friendMeals(id),n=S.weekOff||0;
+  const go=k=>{setWeekOff(k);renderFriendWeek()};
+  sheet.replaceChildren(
+    h("div",{class:"sheet-head"},h("h2",{text:firstName(id)+"'s week"}),btn("small","x","Close",{onclick:closeOverlay})),
+    h("div",{class:"week-nav",role:"group","aria-label":"Choose a week"},
+      h("button",{type:"button",class:"icon-btn","aria-label":"Previous week",disabled:n<=0,onclick:()=>go(n-1)},ico("chevron-left")),
+      h("div",{class:"wn-mid","aria-live":"polite"},h("strong",{text:weekLabel(n)}),h("span",{text:weekRange(weekDates())})),
+      h("button",{type:"button",class:"icon-btn","aria-label":"Next week",disabled:n>=WEEKS_AHEAD,onclick:()=>go(n+1)},ico("chevron-right"))),
+    ms.length?h("ul",{class:"fw-list"},ms.map(p=>{const r=S.byId[p.recipe_id],on=inPlan(r.id);
+      return h("li",{class:"pick-row"},calBadge(p.day||0),thumb(r),
+        h("div",{class:"meal-text"},h("button",{type:"button",class:"meal-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title}))),
+        btn("small"+(on?"":" primary"),on?"check":"plus",on?"Added":"Add",{"aria-label":(on?"Remove ":"Add ")+r.title+(on?" from":" to")+" my week",
+          onclick:async()=>{await toggleWeek(r);if(S.overlay==="fweek")renderFriendWeek()}}))}))
+      :h("p",{class:"hint fw-empty",text:firstName(id)+" hasn't planned anything for this week yet."}),
+    h("div",{class:"fw-foot"},btn("small","users","All friends",{onclick:openFriends})));
 }
 
 /* ---------- linked accounts (household) ---------- */
@@ -887,8 +970,8 @@ function renderWho(){
   if(!S.me)return;
   const nm=S.myName||"";
   w.append(h("button",{type:"button",class:"avatar","aria-label":"Account menu","aria-haspopup":"menu",
-    onclick:e=>openMenu(e.currentTarget,[{label:nm||"Signed in"},{sep:true},{label:"Link accounts",icon:"users",onSelect:openLink},{label:"Sign out",icon:"log-out",onSelect:signOut}])},
-    nm?h("span",{text:nm.trim().charAt(0).toUpperCase()}):ico("user")));
+    onclick:e=>openMenu(e.currentTarget,[{label:nm||"Signed in"},{sep:true},{label:"Friends"+((S.frIn||[]).length?` (${S.frIn.length} new)`:""),icon:"heart",onSelect:openFriends},{label:"Link accounts",icon:"users",onSelect:openLink},{label:"Sign out",icon:"log-out",onSelect:signOut}])},
+    nm?h("span",{text:nm.trim().charAt(0).toUpperCase()}):ico("user"),(S.frIn||[]).length?h("span",{class:"req-dot","aria-label":"New friend request"}):null));
 }
 function renderBanner(){
   const b=document.getElementById("banner");b.replaceChildren();
@@ -899,7 +982,7 @@ function renderAll(){
   if(!S.me){syncHero();return}
   renderNav();
   if(S.tab==="week")renderWeek();else if(S.tab==="recipes")renderRecipes();else if(S.tab==="pantry")renderPantry();else renderShop();
-  if(S.overlay==="detail")renderDetail();
+  if(S.overlay==="detail")renderDetail();else if(S.overlay==="fweek")renderFriendWeek();else if(S.overlay==="friends")renderFriends();
   syncHero();
 }
 /* Each tab's title and subtitle are shown in the floral label in the middle of the top banner. */
@@ -976,14 +1059,14 @@ function photoSection(r){
   const list=(S.photos&&S.photos[r.id])||[],busy=S.photoBusy===r.id;
   const fmtDay=t=>t?new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"";
   return h("section",{class:"photo-sec"},
-    h("div",{class:"sec-line"},h("h3",{text:"Your photos"}),
+    h("div",{class:"sec-line"},h("h3",{text:"Photos"}),
       h("label",{class:"btn small"+(busy?" busy":""),"aria-disabled":busy?"true":"false"},ico("image-plus"),busy?"Uploading…":"Add a photo",
         h("input",{type:"file",accept:"image/*",style:"display:none",disabled:busy,onchange:e=>addRecipePhoto(r,e.target)}))),
     list.length?h("div",{class:"photo-grid"},list.map(p=>h("figure",{class:"photo-card"},
       h("a",{href:p.url,target:"_blank",rel:"noopener noreferrer","aria-label":"Open photo by "+nameOf(p.user)},h("img",{src:p.url,alt:"Photo of "+r.title+" by "+nameOf(p.user),loading:"lazy",decoding:"async"})),
       h("figcaption",{},h("span",{class:"who",text:nameOf(p.user)}),h("span",{class:"when",text:fmtDay(p.at)})),
       (p.user===S.me||S.isAdmin)&&h("button",{type:"button",class:"photo-x","aria-label":"Remove this photo",onclick:()=>deleteRecipePhoto(r,p)},ico("x")))))
-    :h("p",{class:"hint",text:"Made this? Add a photo of how it turned out."}));
+    :h("p",{class:"hint",text:"Made this? Add a photo of how it turned out. You, your household and your friends see these."}));
 }
 async function addRecipePhoto(r,input){
   const f=input.files&&input.files[0];input.value="";if(!f||S.photoBusy)return;
