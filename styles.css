@@ -652,3 +652,11 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .board .meal-empty{justify-content:flex-start;gap:10px;padding:6px 8px;min-height:72px}
 .board .meal-empty .me-label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;margin-right:46px}
 @media (max-width:599px){.board .meal-empty{min-height:64px}.board .meal-empty .me-label{margin-right:38px}}
+/* calendar badge matches the meal picture size (Ruth) */
+.board .cal-badge{width:68px;height:68px;border-radius:14px}
+.board .cal-top{font-size:.78rem;padding:5px 0 4px}
+.board .cal-num{flex:1;display:grid;place-items:center;font-size:1.75rem;padding:0}
+@media (max-width:599px){.board .cal-badge{width:54px;height:54px;border-radius:12px}.board .cal-top{font-size:.68rem;padding:4px 0 3px}.board .cal-num{font-size:1.4rem}}
+@media (max-width:360px){.board .cal-badge{width:46px;height:46px;border-radius:10px}.board .cal-top{font-size:.6rem}.board .cal-num{font-size:1.2rem}}
+.board .meal-empty .me-label{margin-right:72px}
+@media (max-width:599px){.board .meal-empty .me-label{margin-right:58px}}
