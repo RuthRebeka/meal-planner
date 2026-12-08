@@ -706,3 +706,6 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 /* Shopping: bring back items that were x'd off the list */
 .restore-row{display:flex;justify-content:center;margin:14px 0 4px}
 .restore-row .btn{min-height:44px}
+
+/* Recipe card titles stay centered when they wrap to two lines */
+.rcard-title,.rcard-title>.clamp{text-align:center}
