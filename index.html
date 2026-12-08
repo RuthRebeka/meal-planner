@@ -582,12 +582,14 @@ function renderWeek(){
 
   V.weekDays.replaceChildren();
   const loose=byDay(0);
-  if(loose.length)V.weekDays.append(h("section",{class:"day"},
+  if(loose.length)V.weekDays.append(h("section",{class:"day any"},
     h("h3",{class:"day-head"},h("span",{class:"day-name",text:"Any day"})),
     h("ul",{class:"meals"},loose.map(({p,r})=>mealRow(p,r)))));
   for(const i of DAY_ORDER){
     const d=ds[dayPos(i)],list=byDay(i),isToday=i===todayIdx;
-    V.weekDays.append(h("section",{class:"day"+(isToday?" today":""),"aria-label":DAYNAMES[i]},
+    /* desktop: Sun to Wed down the first column, Thu to Sat down the second */
+    const pos=dayPos(i),col=pos<4?1:2,row=(pos<4?pos:pos-4)+1+(loose.length?1:0);
+    V.weekDays.append(h("section",{class:"day"+(isToday?" today":"")+(pos===0||pos===4?" col-top":""),"aria-label":DAYNAMES[i],style:`--gr:${row};--gc:${col}`},
       h("h3",{class:"day-head"},
         h("span",{class:"day-name",text:DAYNAMES[i]}),
         h("span",{class:"day-date",text:d.toLocaleDateString(undefined,{month:"short",day:"numeric"})}),
