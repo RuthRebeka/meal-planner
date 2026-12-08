@@ -17,9 +17,9 @@ const ART = {
 
   /* grocery and ingredient pictures, keyed by the normalised main name */
   ingredients: {
-    onion:      { file: "ing-onion.png", aliases: ["shallot", "scallion", "green onion", "spring onion", "onion powder", "dried minced onion"] },
+    onion:      { file: "ing-onion.png", aliases: ["shallot", "scallion", "green onion", "spring onion", "onion powder", "dried minced onion", "onion salt"] },
     "red onion": { file: "ing-red-onion.png", aliases: ["purple onion"], keepWords: true },
-    garlic:     { file: "ing-garlic.png", aliases: ["garlic clove", "garlic powder", "granulated garlic"] },
+    garlic:     { file: "ing-garlic.png", aliases: ["garlic clove", "garlic powder", "granulated garlic", "garlic salt"] },
     tomato:     { file: "ing-tomato.png", aliases: ["cherry tomato", "roma tomato", "grape tomato"] },
     potato:     { file: "ing-potato.png", aliases: ["russet potato", "yukon gold potato", "new potato"] },
     carrot:     { file: null, aliases: [] },
@@ -79,7 +79,7 @@ const ART = {
     oil:        { file: null, aliases: ["olive oil", "vegetable oil", "canola oil", "cooking spray"] },
     broth:      { file: null, aliases: ["stock", "chicken broth", "beef broth", "bouillon"] },
     sauce:      { file: null, aliases: ["marinara", "pasta sauce", "tomato sauce", "salsa", "gravy", "alfredo sauce", "bbq sauce", "hot sauce", "soy sauce", "ketchup", "mustard", "mayo", "mayonnaise"] },
-    spice:      { file: null, aliases: ["paprika", "cumin", "chili powder", "cinnamon", "seasoning", "italian seasoning", "garlic salt", "onion salt", "celery salt"] }
+    spice:      { file: null, aliases: ["paprika", "cumin", "chili powder", "cinnamon", "seasoning", "italian seasoning", "celery salt"] }
   },
 
   /* grocery aisle pictures, keyed by the saved section name */
