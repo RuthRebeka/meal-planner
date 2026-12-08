@@ -527,10 +527,18 @@ function openMenu(anchor,items){
 }
 
 /* ---------- my week ---------- */
+/* Little calendar page: weekday on the red binding, day of the month below. */
+function calBadge(day){
+  const d=day?weekDates()[dayPos(day)]:null;
+  return h("span",{class:"cal-badge"+(d?"":" any"),"aria-hidden":"true"},
+    h("span",{class:"cal-top",text:d?d.toLocaleDateString(undefined,{weekday:"short"}):"Any"}),
+    h("span",{class:"cal-num",text:d?String(d.getDate()):"–"}));
+}
 function mealRow(p,r){
   const a=ratingsFor(r.id),cur=p.day||0;
   const dayItems=()=>[{label:"Move to"},...[0,...DAY_ORDER].map(i=>({label:DAYNAMES[i],icon:cur===i?"check":null,onSelect:()=>setDay(r.id,i)}))];
   return h("li",{class:"meal"},
+    calBadge(cur),
     thumb(r),
     h("div",{class:"meal-text"},
       h("button",{type:"button",class:"meal-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
