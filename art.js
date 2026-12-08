@@ -24,7 +24,11 @@ const ART = {
     potato:     { file: "ing-potato.png", aliases: ["russet potato", "yukon gold potato", "new potato"] },
     carrot:     { file: null, aliases: [] },
     celery:     { file: null, aliases: [] },
-    "bell pepper": { file: null, aliases: ["capsicum", "sweet pepper"] },
+    "red pepper flakes": { file: null, aliases: ["crushed red pepper", "red pepper flake", "chili flakes"], keepWords: true },
+    "bell pepper": { file: null, aliases: ["capsicum", "sweet pepper", "green pepper", "red pepper", "yellow pepper", "orange pepper", "roasted red pepper"], keepWords: true },
+    chipotle:   { file: null, aliases: ["chipotle pepper", "chipotle in adobo"] },
+    jalapeno:   { file: null, aliases: ["jalapeno pepper"] },
+    pickle:     { file: "ing-pickle.png", aliases: ["dill pickle", "pickle chip", "pickle spear", "gherkin"] },
     broccoli:   { file: "ing-broccoli.png", aliases: ["broccoli floret"] },
     mushroom:   { file: "ing-mushroom.png", aliases: ["cremini", "button mushroom", "portobello"] },
     spinach:    { file: null, aliases: ["baby spinach"] },
@@ -52,7 +56,7 @@ const ART = {
     shrimp:     { file: null, aliases: ["prawn"] },
     salmon:     { file: null, aliases: ["fish fillet", "cod", "tilapia"] },
     egg:        { file: "ing-egg.png", aliases: ["egg yolk", "egg white"] },
-    milk:       { file: null, aliases: ["buttermilk"] },
+    milk:       { file: "ing-milk.png", aliases: ["buttermilk", "whole milk", "skim milk"] },
     butter:     { file: null, aliases: [] },
     cheese:     { file: null, aliases: ["cheddar", "mozzarella", "parmesan", "provolone", "cream cheese", "feta"] },
     "swiss cheese": { file: "ing-swiss-cheese.png", aliases: ["swiss", "emmental", "gruyere"] },
@@ -60,7 +64,8 @@ const ART = {
     cream:      { file: "ing-heavy-cream.png", aliases: ["heavy cream", "whipping cream", "heavy whipping cream", "half and half"] },
     "sour cream": { file: null, aliases: [] },
     yogurt:     { file: "ing-yogurt.png", aliases: ["greek yogurt"] },
-    bread:      { file: null, aliases: ["roll", "bun", "baguette", "sandwich bread", "pita", "naan"] },
+    bun:        { file: "ing-brioche-bun.png", aliases: ["brioche bun", "brioche", "hamburger bun", "burger bun", "slider bun", "roll", "dinner roll"] },
+    bread:      { file: null, aliases: ["baguette", "sandwich bread", "pita", "naan"] },
     tortilla:   { file: null, aliases: ["taco shell", "wrap"] },
     "corn tortilla": { file: "ing-corn-tortilla.png", aliases: ["street taco tortilla", "tostada"] },
     pasta:      { file: null, aliases: ["spaghetti", "penne", "macaroni", "noodle", "linguine"] },
@@ -68,12 +73,12 @@ const ART = {
     rice:       { file: null, aliases: [] },
     flour:      { file: null, aliases: ["breadcrumb", "panko", "cornstarch"] },
     sugar:      { file: null, aliases: ["brown sugar", "honey"] },
-    salt:       { file: null, aliases: ["kosher salt", "sea salt"] },
-    pepper:     { file: null, aliases: ["black pepper"] },
+    salt:       { file: "ing-salt.png", aliases: ["kosher salt", "sea salt", "table salt"] },
+    pepper:     { file: "ing-pepper.png", aliases: ["black pepper", "ground pepper", "salt and pepper"] },
     oil:        { file: null, aliases: ["olive oil", "vegetable oil", "canola oil", "cooking spray"] },
     broth:      { file: null, aliases: ["stock", "chicken broth", "beef broth", "bouillon"] },
     sauce:      { file: null, aliases: ["marinara", "pasta sauce", "tomato sauce", "salsa", "gravy", "alfredo sauce", "bbq sauce", "hot sauce", "soy sauce", "ketchup", "mustard", "mayo", "mayonnaise"] },
-    spice:      { file: null, aliases: ["paprika", "cumin", "chili powder", "cinnamon", "seasoning", "italian seasoning", "garlic powder", "onion powder"] }
+    spice:      { file: null, aliases: ["paprika", "cumin", "chili powder", "cinnamon", "seasoning", "italian seasoning", "garlic powder", "onion powder", "garlic salt", "onion salt", "celery salt"] }
   },
 
   /* grocery aisle pictures, keyed by the saved section name */
@@ -118,8 +123,9 @@ const ART = {
   const index = new Map();      /* normalised phrase -> key */
   const add = (phrase, key) => { const n = normalize(phrase); if (n && !index.has(n)) index.set(n, key); };
   for (const [key, v] of Object.entries(ART.ingredients)) {
-    add(key, key);
-    (v.aliases || []).forEach(a => add(a, key));
+    /* keepWords entries only join the plain index when no words get dropped, so "crushed red pepper" never becomes plain "pepper" */
+    const ok = ph => !v.keepWords || normalize(ph) === words(ph).join(" ");
+    [key, ...(v.aliases || [])].forEach(a => { if (ok(a)) add(a, key); });
   }
   const keys = [...index.keys()].sort((a, b) => b.length - a.length);
 
