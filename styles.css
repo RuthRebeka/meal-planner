@@ -547,3 +547,6 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
 .board .day.today:first-child::before{inset:0}
 /* nav: icon and label only, no counts */
 .tabs .count{display:none}
+/* bigger nav icons */
+.tabs .nav-ico,.tabs .nav-illo,.tabs .nav-img{width:40px;height:40px}
+.tabs button{gap:3px}
