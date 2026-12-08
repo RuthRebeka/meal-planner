@@ -17,9 +17,10 @@ const ART = {
 
   /* grocery and ingredient pictures, keyed by the normalised main name */
   ingredients: {
-    onion:      { file: null, aliases: ["shallot", "scallion", "green onion", "spring onion"] },
-    garlic:     { file: null, aliases: ["garlic clove"] },
-    tomato:     { file: null, aliases: ["cherry tomato", "roma tomato", "grape tomato"] },
+    onion:      { file: "ing-onion.png", aliases: ["shallot", "scallion", "green onion", "spring onion"] },
+    "red onion": { file: "ing-red-onion.png", aliases: ["purple onion"], keepWords: true },
+    garlic:     { file: "ing-garlic.png", aliases: ["garlic clove"] },
+    tomato:     { file: "ing-tomato.png", aliases: ["cherry tomato", "roma tomato", "grape tomato"] },
     potato:     { file: null, aliases: ["russet potato", "yukon gold potato", "new potato"] },
     carrot:     { file: null, aliases: [] },
     celery:     { file: null, aliases: [] },
@@ -28,7 +29,7 @@ const ART = {
     mushroom:   { file: null, aliases: ["cremini", "button mushroom", "portobello"] },
     spinach:    { file: null, aliases: ["baby spinach"] },
     lettuce:    { file: null, aliases: ["romaine", "iceberg", "salad greens"] },
-    cucumber:   { file: null, aliases: [] },
+    cucumber:   { file: "ing-cucumber.png", aliases: [] },
     lemon:      { file: null, aliases: ["lemon juice"] },
     lime:       { file: null, aliases: ["lime juice"] },
     apple:      { file: null, aliases: [] },
@@ -115,7 +116,13 @@ const ART = {
   const keys = [...index.keys()].sort((a, b) => b.length - a.length);
 
   /* Returns the registry key for an ingredient name, or "" if there is none. */
+  /* Entries marked keepWords match before words like "red" are dropped, so "red onion" gets its own picture. */
+  const keepPhrases = [];
+  for (const [key, v] of Object.entries(ART.ingredients)) if (v.keepWords)
+    [key, ...(v.aliases || [])].forEach(p => keepPhrases.push([" " + words(p).join(" ") + " ", key]));
   ART.keyFor = function (name) {
+    const raw = " " + words(name).join(" ") + " ";
+    for (const [p, key] of keepPhrases) if (raw.includes(p)) return key;
     const n = normalize(name);
     if (!n) return "";
     if (index.has(n)) return index.get(n);
