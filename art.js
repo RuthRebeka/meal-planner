@@ -84,7 +84,7 @@ const ART = {
     week:    { file: "nav-week-calendar.png" },   /* calendar (Ruth's art) */
     recipes: { file: "nav-recipes-cookbook.png" },   /* cookbook (Ruth's art) */
     shop:    { file: "nav-shop-grocery-bag.png" },   /* grocery bag (Ruth's art) */
-    pantry:  { file: null }    /* kitchen cupboard */
+    pantry:  { file: "nav-pantry-cabinet.png" }    /* pantry cabinet (Ruth's art) */
   },
 
   /* kitchen utensils and extras, for future use */
