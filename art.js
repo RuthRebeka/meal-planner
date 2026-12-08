@@ -41,6 +41,7 @@ const ART = {
     pea:        { file: null, aliases: ["green pea", "frozen pea"] },
     bean:       { file: null, aliases: ["black bean", "kidney bean", "green bean", "white bean"] },
     basil:      { file: null, aliases: [] },
+    dill:       { file: "ing-dill.png", aliases: ["dill weed", "fresh dill"] },
     parsley:    { file: "ing-parsley.png", aliases: [] },
     cilantro:   { file: "ing-cilantro.png", aliases: ["coriander"] },
     thyme:      { file: null, aliases: ["rosemary", "sage"] },
