@@ -552,3 +552,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
 .tabs button{gap:3px}
 /* tab illustrations reused in headers, basket and empty states */
 img.illo.art-img{object-fit:contain;display:block}
+/* top banner (Ruth's art). Desktop only until the mobile version arrives. */
+.hero-banner{display:none;max-width:var(--col);margin:6px auto 0;padding:0 16px}
+.hero-banner img{display:block;width:100%;height:auto}
+@media (min-width:900px){.hero-banner{display:block}}
