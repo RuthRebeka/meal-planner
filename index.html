@@ -815,7 +815,7 @@ function renderDetail(){
     base&&n!==base&&h("p",{class:"hint",text:`Amounts scaled from ${base} serving${base===1?"":"s"}. Ingredients without an amount stay as written.`}),
     ings.length?h("ul",{class:"ing"},ings.map(i=>h("li",{},
       ingArt(i.name,i.section),
-      [i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")&&h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
+      h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
       h("span",{class:"ing-name"},i.name,i.staple&&h("span",{class:"pantry-tag",text:"pantry"}))))):h("p",{class:"hint",text:"No ingredients saved."}),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
