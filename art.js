@@ -62,6 +62,7 @@ const ART = {
     yogurt:     { file: "ing-yogurt.png", aliases: ["greek yogurt"] },
     bread:      { file: null, aliases: ["roll", "bun", "baguette", "sandwich bread", "pita", "naan"] },
     tortilla:   { file: null, aliases: ["taco shell", "wrap"] },
+    "corn tortilla": { file: "ing-corn-tortilla.png", aliases: ["street taco tortilla", "tostada"] },
     pasta:      { file: null, aliases: ["spaghetti", "penne", "macaroni", "noodle", "linguine"] },
     fettuccine: { file: "ing-fettuccine.png", aliases: ["fettuccini", "tagliatelle", "fettuccine noodle"] },
     rice:       { file: null, aliases: [] },
