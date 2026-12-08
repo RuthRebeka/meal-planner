@@ -353,7 +353,7 @@ async function clearWeek(){
 }
 
 /* ---------- pantry: only what the user adds ---------- */
-const pantryKey=n=>ART.normalize(n)||String(n||"").trim().toLowerCase();
+const pantryKey=n=>(ART.pantryKey?ART.pantryKey(n):ART.normalize(n))||String(n||"").trim().toLowerCase();
 const inPantry=name=>{const k=pantryKey(name);return !!k&&S.pantry.some(p=>pantryKey(p.name)===k)};
 async function addPantry(name,section){
   name=name.trim();if(!name)return false;

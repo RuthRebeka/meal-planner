@@ -157,6 +157,9 @@ const ART = {
     return index.get(last) || "";
   };
   ART.normalize = normalize;
+  /* Pantry matching keeps words that name a different item ("red onion" is not "onion", "sweet potato" is not "potato"). */
+  const KEEP = new Set(["red", "green", "sweet"]);
+  ART.pantryKey = s => words(s).filter(w => KEEP.has(w) || !dropSet.has(w)).join(" ");
 
   const url = file => file && /^[A-Za-z0-9._-]+$/.test(file) ? ART.base + file : "";
   /* Picture URL, or "" when the art has not been added yet. */
