@@ -564,3 +564,5 @@ img.illo.art-img{object-fit:contain;display:block}
 .hero-slot .week-title h2{font-size:clamp(1.15rem,1.75vw,1.6rem);padding-left:16px;padding-right:16px}
 .hero-slot .sub{display:table;margin:10px auto 0;padding:2px 12px;background:var(--card);border:1.5px solid var(--frame-soft);border-radius:99px;color:var(--ink);font-weight:600}
 @media (min-width:900px){.week-head>.week-title{display:none}}
+/* uploaded photos: crop to fill the square, no inner frame */
+img.photo,.art img.photo{object-fit:cover;padding:0}

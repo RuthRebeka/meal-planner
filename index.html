@@ -135,7 +135,7 @@ const illoFor=id=>ILLO_NAMES[hashId(id)%ILLO_NAMES.length];
 /* A recipe's picture: its image (never cropped, never stretched) or a plate with a small illustration, on a soft tinted ground. */
 function artBox(r,cls){
   const src=imgSrc(r.image),box=h("div",{class:"art "+(cls||"")+" tint-"+(hashId(r.id)%4)});
-  if(src)box.append(h("img",{src,alt:"",loading:"lazy",decoding:"async"}));
+  if(src)box.append(h("img",{src,alt:"",loading:"lazy",decoding:"async",class:isPhoto(src)?"photo":""}));
   else box.append(h("div",{class:"plate","aria-hidden":"true"},illo(illoFor(r.id))));
   return box;
 }
@@ -152,6 +152,8 @@ const timeText=r=>{const t=(r.prep||0)+(r.cook||0);return t?fmtMin(t):""};
 const btn=(cls,icon,label,props)=>h("button",Object.assign({type:"button",class:("btn "+cls).trim()},props),icon?ico(icon):null,label);
 const lsGet=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+/* Uploaded photos (storage URLs) fill their square; bundled illustrations in images/ are shown whole. */
+const isPhoto=src=>/^https:/.test(src);
 const imgSrc=u=>typeof u==="string"&&(/^images\/[A-Za-z0-9._-]+$/.test(u)||/^https:\/\/\S+$/.test(u))?u:"";
 const httpsOnly=u=>typeof u==="string"&&/^https:\/\/\S+$/.test(u)?u:"";
 
@@ -244,7 +246,7 @@ const ck=key=>key.replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,120)||
 
 function thumb(r,cls){
   const src=imgSrc(r.image);
-  if(src)return h("img",{class:cls||"thumb",src,alt:"",loading:"lazy",width:"72",height:"72"});
+  if(src)return h("img",{class:(cls||"thumb")+(isPhoto(src)?" photo":""),src,alt:"",loading:"lazy",width:"72",height:"72"});
   return cls?null:h("span",{class:"thumb ph","aria-hidden":"true"},illo(illoFor(r.id)));
 }
 
