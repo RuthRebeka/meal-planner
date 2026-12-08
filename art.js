@@ -38,7 +38,7 @@ const ART = {
     bean:       { file: null, aliases: ["black bean", "kidney bean", "green bean", "white bean"] },
     basil:      { file: null, aliases: [] },
     parsley:    { file: null, aliases: [] },
-    cilantro:   { file: null, aliases: ["coriander"] },
+    cilantro:   { file: "ing-cilantro.png", aliases: ["coriander"] },
     thyme:      { file: null, aliases: ["rosemary", "oregano", "sage"] },
     chicken:    { file: null, aliases: ["chicken breast", "chicken thigh", "chicken drumstick", "chicken tender"] },
     beef:       { file: null, aliases: ["ground beef", "steak", "chuck roast", "beef roast", "stew meat"] },
