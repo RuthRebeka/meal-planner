@@ -692,3 +692,13 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
   .board .day.today:nth-child(2){border-top-color:color-mix(in srgb,var(--brown) 40%,transparent)}
   .board .day.today.col-top{border-top-color:transparent}
 }
+
+/* Week switcher: this week and up to 3 weeks ahead (My Week and Shopping) */
+.week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:4px;border:2px solid var(--frame-soft);border-radius:var(--r-lg);background:var(--card)}
+.week-nav .icon-btn{flex:none;width:44px;height:44px}
+.week-nav .icon-btn:disabled{opacity:.3}
+.week-nav .wn-mid{display:flex;flex-direction:column;align-items:center;line-height:1.2;text-align:center;min-width:0}
+.week-nav .wn-mid strong{font-family:var(--display,inherit);font-size:1.05rem;color:var(--ink)}
+.week-nav .wn-mid span{font-size:.85rem;color:var(--muted)}
+.shop-week .week-nav{margin-top:4px}
+.btn.shared{background:color-mix(in srgb,var(--sage) 70%,var(--card));color:var(--herb-deep)}

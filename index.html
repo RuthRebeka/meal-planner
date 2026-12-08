@@ -97,6 +97,9 @@ const ICONS={
 "sparkles":'<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
 "rotate-ccw":'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 "ellipsis-vertical":'<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+"chevron-left":'<path d="m15 18-6-6 6-6"/>',
+"chevron-right":'<path d="m9 18 6-6-6-6"/>',
+"send":'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
 "info":'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
 "user":'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
 "clock":'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -190,7 +193,7 @@ async function loadAll(){
       sb.from("recipes").select("*").order("created_at",{ascending:false}),
       sb.from("ratings").select("*"),
       sb.from("week_plan").select("*"),
-      sb.from("checked_items").select("user_id,item_key"),
+      sb.from("checked_items").select("user_id,item_key,week_start"),
       sb.from("extra_items").select("*").order("created_at"),
       sb.from("profiles").select("*").order("created_at")
     ]);
@@ -200,6 +203,9 @@ async function loadAll(){
     if(pan.error){console.error("pantry load failed",pan.error);pan={data:[]}}
     let ph={data:[]};try{ph=await sb.from("recipe_photos").select("*").order("created_at")}catch(x){ph={error:x}}
     if(ph.error){console.error("photos load failed",ph.error);ph={data:[]}}
+    let sw={data:[]};try{sw=await sb.from("shared_weeks").select("*")}catch(x){sw={error:x}}
+    if(sw.error){console.error("shared weeks load failed",sw.error);sw={data:[]}}
+    S.sharedWeeks=new Set((sw.data||[]).map(x=>x.user_id+"|"+x.week_start));
     S.photos={};(ph.data||[]).forEach(x=>{if(imgSrc(x.url))(S.photos[x.recipe_id]=S.photos[x.recipe_id]||[]).push({id:x.id,url:x.url,user:x.user_id,at:Date.parse(x.created_at)||0})});
     S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
     S.byId=Object.fromEntries(S.recipes.map(r=>[r.id,r]));
@@ -210,9 +216,7 @@ async function loadAll(){
     const mine=prof.data.find(p=>p.id===S.me);
     S.isAdmin=!!(mine&&mine.is_admin);S.myName=(mine&&mine.display_name)||"";
     S.planUid=S.isAdmin&&S.ownerUid?S.ownerUid:S.me;
-    S.plan=plan.data.filter(p=>p.user_id===S.planUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
-    S.suggest=S.ownerUid&&!S.isAdmin?plan.data.filter(p=>p.user_id===S.ownerUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
-    S.checks=new Set(chk.data.filter(x=>x.user_id===S.planUid).map(x=>x.item_key));
+    S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
     S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
     S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section}));
     S.ready=true;S.failed=false;
@@ -282,35 +286,70 @@ async function rate(rid,n){
 }
 
 /* ---------- week plan ---------- */
+/* Weeks run Sunday to Saturday. You can plan this week and the next 3 (S.weekOff 0..3). */
+const WEEKS_AHEAD=3;
+const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function sundayOf(off){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay()+7*(off||0));return d}
+const curWs=()=>isoDay(sundayOf(S.weekOff||0));
+const rowWs=x=>x.week_start||curWs();
+/* Pick out the chosen week's meals, checked items and (once shared) the organizer's suggested week. */
+function applyWeek(){
+  const ws=curWs(),mine=x=>x.user_id===S.planUid&&rowWs(x)===ws;
+  S.plan=(S.rawPlan||[]).filter(mine).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
+  S.checks=new Set((S.rawChecks||[]).filter(mine).map(x=>x.item_key));
+  const shared=S.ownerUid&&S.sharedWeeks&&S.sharedWeeks.has(S.ownerUid+"|"+ws);
+  S.suggest=S.ownerUid&&!S.isAdmin&&shared?(S.rawPlan||[]).filter(p=>p.user_id===S.ownerUid&&rowWs(p)===ws).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
+  S.weekShared=!!(S.sharedWeeks&&S.sharedWeeks.has(S.planUid+"|"+ws));
+}
+function setWeekOff(n){
+  n=Math.max(0,Math.min(WEEKS_AHEAD,n));if(n===S.weekOff)return;
+  S.weekOff=n;S.confirmClear=0;applyWeek();schedule();
+}
+const weekLabel=n=>["This week","Next week","In 2 weeks","In 3 weeks"][n]||"";
+function weekNav(){
+  const n=S.weekOff||0;
+  return h("div",{class:"week-nav",role:"group","aria-label":"Choose a week"},
+    h("button",{type:"button",class:"icon-btn","aria-label":"Previous week",disabled:n<=0,onclick:()=>setWeekOff(n-1)},ico("chevron-left")),
+    h("div",{class:"wn-mid","aria-live":"polite"},h("strong",{text:weekLabel(n)}),h("span",{text:weekRange(weekDates())})),
+    h("button",{type:"button",class:"icon-btn","aria-label":"Next week",disabled:n>=WEEKS_AHEAD,onclick:()=>setWeekOff(n+1)},ico("chevron-right")));
+}
+async function toggleShare(){
+  const ws=curWs(),on=S.weekShared;
+  const ok=await mutate(null,()=>on?sb.from("shared_weeks").delete().match({user_id:S.planUid,week_start:ws}):sb.from("shared_weeks").upsert({user_id:S.planUid,week_start:ws}));
+  if(ok)toast(on?"Taken back. The family no longer sees this week.":"Shared. The family now sees this as the suggested week.");
+}
 const inPlan=rid=>S.plan.some(p=>p.recipeId===rid);
 async function toggleWeek(r){
   const on=inPlan(r.id);
   await mutate(()=>{if(on)S.plan=S.plan.filter(p=>p.recipeId!==r.id);else S.plan.push({id:r.id,recipeId:r.id,day:0})},
-    ()=>on?sb.from("week_plan").delete().match({user_id:S.planUid,recipe_id:r.id}):sb.from("week_plan").upsert({user_id:S.planUid,recipe_id:r.id,day:0}));
+    ()=>on?sb.from("week_plan").delete().match({user_id:S.planUid,week_start:curWs(),recipe_id:r.id}):sb.from("week_plan").upsert({user_id:S.planUid,week_start:curWs(),recipe_id:r.id,day:0}));
 }
 async function setDay(rid,day){
   await mutate(()=>{const p=S.plan.find(x=>x.recipeId===rid);if(p)p.day=day},
-    ()=>sb.from("week_plan").update({day}).match({user_id:S.planUid,recipe_id:rid}));
+    ()=>sb.from("week_plan").update({day}).match({user_id:S.planUid,week_start:curWs(),recipe_id:rid}));
 }
 async function suggest(){
   const have=new Set(S.plan.map(p=>p.recipeId));const need=5-have.size;
   if(need<=0){toast("Your week already has 5 or more recipes.");return}
   const pool=S.recipes.filter(r=>!have.has(r.id)).map(r=>{const a=ratingsFor(r.id);return{r,score:(a.n?a.avg:3.2)+Math.random()*.9}}).sort((a,b)=>b.score-a.score).slice(0,need);
   if(!pool.length){toast("Add some recipes first.");return}
-  const ok=await mutate(null,()=>sb.from("week_plan").upsert(pool.map(x=>({user_id:S.planUid,recipe_id:x.r.id,day:0}))));
+  const ok=await mutate(null,()=>sb.from("week_plan").upsert(pool.map(x=>({user_id:S.planUid,week_start:curWs(),recipe_id:x.r.id,day:0}))));
   if(ok)toast(`Added ${pool.length} pick${pool.length>1?"s":""}. Remove any you don't want.`);
 }
 async function useSuggested(){
   const todo=S.suggest.filter(p=>S.byId[p.recipeId]&&!inPlan(p.recipeId));
   if(!todo.length)return;
-  const ok=await mutate(null,()=>sb.from("week_plan").upsert(todo.map(p=>({user_id:S.planUid,recipe_id:p.recipeId,day:p.day||0}))));
+  const ok=await mutate(null,()=>sb.from("week_plan").upsert(todo.map(p=>({user_id:S.planUid,week_start:curWs(),recipe_id:p.recipeId,day:p.day||0}))));
   if(ok)toast(`Added ${todo.length} recipe${todo.length>1?"s":""} to your week.`);
 }
 async function clearWeek(){
   if(Date.now()-S.confirmClear>4000){S.confirmClear=Date.now();renderWeek();setTimeout(renderWeek,4100);return}
   S.confirmClear=0;
-  await mutate(()=>{S.plan=[];S.checks=new Set();S.extras=[]},
-    ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.planUid),sb.from("checked_items").delete().eq("user_id",S.planUid),sb.from("extra_items").delete().eq("user_id",S.planUid)]));
+  /* clears the chosen week; your own extra items are cleared only with this week */
+  const ws=curWs(),now=!S.weekOff;
+  await mutate(()=>{S.plan=[];S.checks=new Set();if(now)S.extras=[]},
+    ()=>Promise.all([sb.from("week_plan").delete().match({user_id:S.planUid,week_start:ws}),sb.from("checked_items").delete().match({user_id:S.planUid,week_start:ws}),
+      now?sb.from("extra_items").delete().eq("user_id",S.planUid):Promise.resolve({error:null})]));
 }
 
 /* ---------- pantry: only what the user adds ---------- */
@@ -352,7 +391,7 @@ async function toggleItem(e){
   const id=ck(e.key),has=S.checks.has(id);
   if(!has)S.pop={id:"i"+id,at:Date.now()};
   await mutate(()=>{if(has)S.checks.delete(id);else S.checks.add(id)},
-    ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,item_key:id}));
+    ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,week_start:curWs(),item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,week_start:curWs(),item_key:id}));
 }
 /* Checked-off items that are not in the pantry yet (the shopping list's own names, one per item). */
 function checkedForPantry(){
@@ -414,6 +453,7 @@ function buildViews(){
     V.panBody);
   V.shop=h("section",{},
     h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"}))),
+    V.shopWeek=h("div",{class:"shop-week"}),
     h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.toPantry,
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
@@ -476,7 +516,7 @@ const DAYNAMES=["Any day","Monday","Tuesday","Wednesday","Thursday","Friday","Sa
 const DAY_ORDER=[7,1,2,3,4,5,6];
 const dayPos=n=>DAY_ORDER.indexOf(n);
 function weekDates(){
-  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());
+  const d=sundayOf(S.weekOff||0);
   return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x});
 }
 function weekRange(ds){
@@ -487,7 +527,7 @@ function shareNote(){
   const names=ids=>ids.map(i=>S.names[i]||"another cook").join(" and ");
   if(S.isAdmin){
     const others=S.admins.filter(i=>i!==S.me);
-    return (others.length?`Shared with ${names(others)}. You all edit the same week and shopping list. `:"")+"Everyone else sees this week as the Suggested week.";
+    return (others.length?`Shared with ${names(others)}. You all edit the same week and shopping list. `:"")+"Everyone else sees a week as the Suggested week once you tap Share with family.";
   }
   return S.admins.length?`This week is just yours. The Suggested week comes from ${names(S.admins)}.`:"This week is just yours.";
 }
@@ -570,6 +610,7 @@ function renderWeek(){
 
   V.weekHead.replaceChildren(
     h("div",{class:"week-title page-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})),
+    weekNav(),
     h("div",{class:"overview"},
       h("div",{class:"overview-main"},
         h("div",{class:"overview-count"},h("strong",{text:String(items.length)}),items.length===1?" meal planned":" meals planned"),
@@ -577,8 +618,10 @@ function renderWeek(){
       h("button",{type:"button",class:"icon-btn","aria-label":"Who is this week shared with?","aria-haspopup":"menu",
         onclick:e=>openMenu(e.currentTarget,[{note:shareNote()}])},ico("info")),
       h("div",{class:"overview-actions"},
+        S.isAdmin&&btn("small"+(S.weekShared?" shared":" primary"),S.weekShared?"check":"send",S.weekShared?"Shared with family":"Share with family",
+          {onclick:toggleShare,title:S.weekShared?"Tap to take it back":"Family sees this week as their suggested week"}),
         btn("small","sparkles","Auto-plan week",{onclick:suggest}),
-        btn("small"+(armed?" danger":""),armed?"trash-2":"rotate-ccw",armed?"Tap again to clear week":"Start new week",{id:"btn-clear",onclick:clearWeek}))));
+        btn("small"+(armed?" danger":""),armed?"trash-2":"rotate-ccw",armed?"Tap again to clear week":"Clear week",{id:"btn-clear",onclick:clearWeek}))));
 
   V.weekDays.replaceChildren();
   const loose=byDay(0);
@@ -604,7 +647,7 @@ function renderWeek(){
 async function addToDay(r,day){
   closeOverlay();
   const ok=await mutate(()=>{if(!inPlan(r.id))S.plan.push({id:r.id,recipeId:r.id,day})},
-    ()=>sb.from("week_plan").upsert({user_id:S.planUid,recipe_id:r.id,day}));
+    ()=>sb.from("week_plan").upsert({user_id:S.planUid,week_start:curWs(),recipe_id:r.id,day}));
   if(ok)toast(`Added ${r.title} to ${DAYNAMES[day]}.`);
 }
 function openPick(day){S.pickDay=day;S.pickQ="";openOverlay("pick");renderPick();document.getElementById("sheet").scrollTop=0}
@@ -670,6 +713,7 @@ function toggleCat(k){
   lsSet("mp-collapsed",JSON.stringify([...S.collapsed]));renderShop();
 }
 function renderShop(){
+  V.shopWeek.replaceChildren(weekNav());
   V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;
   {const n=checkedForPantry().length;V.toPantry.hidden=!n;V.toPantry.replaceChildren(ico("package"),`Add checked items to pantry (${n})`)}
   const list=buildList().map(e=>({...e,extra:false,done:S.checks.has(ck(e.key))}));
@@ -985,7 +1029,7 @@ async function start(session){
   const id=session&&session.user?session.user.id:null;
   if(startedFor===id)return;
   startedFor=id;
-  S.me=id;S.planUid=id;S.ready=false;S.pantry=[];S.plan=[];S.suggest=[];S.checks=new Set();S.extras=[];
+  S.me=id;S.planUid=id;S.ready=false;S.pantry=[];S.plan=[];S.suggest=[];S.checks=new Set();S.rawPlan=[];S.rawChecks=[];S.sharedWeeks=new Set();S.weekOff=0;S.extras=[];
   closeOverlay();
   showTab(S.tab);
   if(id)await loadAll();
