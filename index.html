@@ -604,7 +604,7 @@ function renderFriends(){
   const house=new Set(S.house||[S.me]);
   const others=(S.people||[]).map(p=>p.id).filter(id=>id!==S.me&&!house.has(id)&&!fset.has(id)&&!inSet.has(id))
     .sort((a,b)=>(S.names[a]||"").localeCompare(S.names[b]||""));
-  sheet.replaceChildren(
+  sheet.replaceChildren(...[
     h("div",{class:"sheet-head"},h("h2",{text:"Friends"}),btn("small","x","Close",{onclick:closeOverlay})),
     h("p",{class:"link-lede",text:"Friends can see each other's weekly plans and recipe photos. They can't change your plan."}),
     inc.length?h("h3",{class:"link-h",text:"Friend requests"}):null,
@@ -621,7 +621,7 @@ function renderFriends(){
     others.length?h("ul",{class:"link-list"},others.map(id=>personRow(id,
       out.has(id)?btn("small","check",busy(id)?"…":"Requested",{title:"Tap to cancel",disabled:busy(id),onclick:()=>friendAct(id,"remove_friend","Request cancelled.")})
         :btn("small primary","user-plus",busy(id)?"…":"Add",{"aria-label":"Add "+(S.names[id]||"")+" as a friend",disabled:busy(id),onclick:()=>friendAct(id,"add_friend","Request sent to "+firstName(id)+".")}))))
-      :h("p",{class:"hint",text:"Everyone on the app is already your friend or in your household. New people show up here after they sign in."}));
+      :h("p",{class:"hint",text:"Everyone on the app is already your friend or in your household. New people show up here after they sign in."})].filter(Boolean));
 }
 function openFriendWeek(id){S.fweek=id;openOverlay("fweek");renderFriendWeek();document.getElementById("sheet").scrollTop=0}
 function renderFriendWeek(){
