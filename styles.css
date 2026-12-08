@@ -586,3 +586,7 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 /* mobile banner zoomed in 10%, same box size (Ruth) */
 .hero-banner picture{display:block;overflow:hidden}
 @media (max-width:899px){.hero-banner picture img{transform:scale(1.1);transform-origin:50% 50%}}
+/* banner title sits in Ruth's floral label */
+.hero-slot .week-title h2{display:flex;align-items:center;justify-content:center;aspect-ratio:1200/393;width:clamp(200px,32vw,440px);padding:0 0 1% 0;margin:0;background:url("images/art/title-label.webp") center/100% 100% no-repeat;border:0;border-radius:0;box-shadow:none;font-size:clamp(1rem,2.6vw,2.4rem);line-height:1;white-space:nowrap}
+@media (max-width:899px){.hero-slot .week-title h2{width:clamp(170px,56vw,300px);font-size:clamp(.95rem,4.6vw,1.5rem);padding:0}}
+.hero-slot .sub{margin-top:6px}
