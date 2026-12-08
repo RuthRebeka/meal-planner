@@ -626,3 +626,5 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .hero-slot{position:absolute;top:0;bottom:0;left:16px;right:16px;padding:0;display:flex;align-items:center;justify-content:center}
 .hero-slot{align-items:flex-start;padding-top:0}
 .hero-banner{margin-top:0}
+/* ingredient pictures sit fully inside their circle (Ruth) */
+.ing-art img{width:72%;height:72%;object-fit:contain}
