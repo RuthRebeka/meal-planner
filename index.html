@@ -584,7 +584,7 @@ function renderWeek(){
         h("span",{class:"day-date",text:d.toLocaleDateString(undefined,{month:"short",day:"numeric"})}),
         isToday&&h("span",{class:"today-tag",text:"Today"})),
       list.length?h("ul",{class:"meals"},list.map(({p,r})=>mealRow(p,r)))
-        :h("button",{type:"button",class:"meal-empty",onclick:()=>openPick(i)},ico("plus"),"Add a meal")));
+        :h("button",{type:"button",class:"meal-empty","aria-label":`Add a meal for ${DAYNAMES[i]}`,onclick:()=>openPick(i)},calBadge(i),h("span",{class:"me-label"},ico("plus"),"Add a meal"))));
   }
   if(!S.ready&&!items.length)V.weekDays.prepend(h("p",{class:"hint",text:"Loading…"}));
 }
