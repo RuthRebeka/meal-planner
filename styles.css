@@ -566,3 +566,6 @@ img.illo.art-img{object-fit:contain;display:block}
 @media (min-width:900px){.week-head>.week-title{display:none}}
 /* uploaded photos: crop to fill the square, no inner frame */
 img.photo,.art img.photo{object-fit:cover;padding:0}
+/* bigger banner title (Ruth, Dec 8) */
+.hero-slot .week-title h2{font-size:clamp(1.7rem,3.3vw,2.9rem);padding:6px 30px 9px;border-radius:30px}
+.hero-slot .sub{margin-top:14px;padding:4px 18px;font-size:clamp(1rem,1.5vw,1.3rem)}
