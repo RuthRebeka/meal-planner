@@ -218,7 +218,7 @@ async function loadAll(){
     S.planUid=S.isAdmin&&S.ownerUid?S.ownerUid:S.me;
     S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
     S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
-    S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section}));
+    S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,qty:x.qty||""}));
     S.ready=true;S.failed=false;
   }catch(e){S.failed=true;S.errMsg=(e&&(e.message||e.code))||String(e);console.error("loadAll failed",e)}
   schedule();
@@ -361,6 +361,21 @@ async function addPantry(name,section){
   return mutate(()=>{S.pantry.push({id:"tmp"+Date.now(),name,section})},
     ()=>sb.from("pantry_items").insert({user_id:S.planUid,name:name.slice(0,120),section}));
 }
+/* Amount on hand for a pantry item: free text like "2 cans" or "half a bag". */
+function editPantryQty(p){S.panEdit=p.id;renderPantry();const el=document.getElementById("pq-"+p.id);if(el){el.focus();el.select()}}
+async function savePantryQty(p,val){
+  if(S.panEdit!==p.id)return;S.panEdit=null;
+  const qty=String(val||"").trim().slice(0,40);
+  if(qty===(p.qty||"")){renderPantry();return}
+  await mutate(()=>{p.qty=qty},()=>sb.from("pantry_items").update({qty}).eq("id",p.id));
+}
+function pantryQty(p){
+  if(S.panEdit===p.id)return h("input",{class:"field pan-qty-in",id:"pq-"+p.id,value:p.qty||"",maxlength:"40",placeholder:"e.g. 2 cans","aria-label":`Amount of ${p.name}`,autocomplete:"off",
+    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur()}else if(e.key==="Escape"){S.panEdit=null;renderPantry()}},
+    onblur:e=>savePantryQty(p,e.target.value)});
+  return h("button",{type:"button",class:"qty pan-qty"+(p.qty?"":" empty"),"aria-label":p.qty?`Amount of ${p.name}: ${p.qty}. Tap to change`:`Add amount for ${p.name}`,onclick:()=>editPantryQty(p)},
+    p.qty?p.qty:h("span",{},ico("plus"),"Amount"));
+}
 const removePantry=p=>mutate(()=>{S.pantry=S.pantry.filter(i=>i.id!==p.id)},()=>sb.from("pantry_items").delete().eq("id",p.id));
 
 /* ---------- shopping list ---------- */
@@ -404,15 +419,15 @@ async function toggleItem(e){
 /* Checked-off items that are not in the pantry yet (the shopping list's own names, one per item). */
 function checkedForPantry(){
   const seen=new Set(),out=[];
-  const add=(name,section)=>{const k=pantryKey(name);if(!k||seen.has(k)||inPantry(name))return;seen.add(k);out.push({name:String(name).trim(),section:SECTIONS.includes(section)?section:"Other"})};
-  buildList().filter(e=>S.checks.has(ck(e.key))).forEach(e=>add(e.name,e.section));
+  const add=(name,section,qty)=>{const k=pantryKey(name);if(!k||seen.has(k)||inPantry(name))return;seen.add(k);out.push({name:String(name).trim(),section:SECTIONS.includes(section)?section:"Other",qty:qty||""})};
+  buildList().filter(e=>S.checks.has(ck(e.key))).forEach(e=>add(e.name,e.section,[e.hasQty?fmtQty(e.qty):"",e.unit].filter(Boolean).join(" ")));
   S.extras.filter(x=>x.checked).forEach(x=>add(x.name,x.section));
   return out;
 }
 async function addCheckedToPantry(){
   const items=checkedForPantry();if(!items.length)return;
   const ok=await mutate(()=>{items.forEach((it,n)=>S.pantry.push({id:"tmp"+Date.now()+n,name:it.name,section:it.section}))},
-    ()=>sb.from("pantry_items").insert(items.map(it=>({user_id:S.planUid,name:it.name.slice(0,120),section:it.section}))));
+    ()=>sb.from("pantry_items").insert(items.map(it=>({user_id:S.planUid,name:it.name.slice(0,120),section:it.section,qty:(it.qty||"").slice(0,40)}))));
   if(ok)toast(`Added ${items.length} item${items.length===1?"":"s"} to your pantry.`);
 }
 async function addExtra(name,section){
@@ -796,7 +811,7 @@ function renderPantry(){
         h("span",{class:"cat-ico"},ico(m.icon)),h("span",{class:"cat-name",text:m.label}),h("span",{class:"cat-count",text:String(its.length)}),
         ico("chevron-down","chev")),
       open&&h("ul",{class:"items"},its.map(p=>h("li",{class:"shop-item"},
-        h("div",{class:"item static"},ingArt(p.name,sec),h("span",{class:"item-text"},h("span",{class:"name",text:p.name}))),
+        h("div",{class:"item static"},ingArt(p.name,sec),h("span",{class:"item-text"},h("span",{class:"name",text:p.name})),pantryQty(p)),
         h("button",{type:"button",class:"x","aria-label":`Remove ${p.name} from pantry`,onclick:()=>removePantry(p)},ico("x")))))));
   }
 }

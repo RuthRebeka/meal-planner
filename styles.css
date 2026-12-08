@@ -709,3 +709,13 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 
 /* Recipe card titles stay centered when they wrap to two lines */
 .rcard-title,.rcard-title>.clamp{text-align:center}
+
+/* Pantry: tap the amount chip to edit how much is on hand */
+.pan-qty{border:0;min-height:36px;cursor:pointer;font-family:inherit;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative}
+.pan-qty::after{content:"";position:absolute;inset:-4px -2px}
+.pan-qty.empty{background:transparent;color:var(--muted);font-weight:500;border:1.5px dashed var(--line)}
+.pan-qty.empty span{display:inline-flex;align-items:center;gap:4px}
+.pan-qty.empty svg{width:14px;height:14px}
+.pan-qty-in{flex:none;width:8.5em;min-height:40px;padding:6px 10px;font-size:.95rem}
+.shop-item .item .pan-qty,.shop-item .item .pan-qty-in{margin-left:auto}
+.shop-item .item input.pan-qty-in{width:8.5em;flex:0 0 8.5em;min-width:0}
