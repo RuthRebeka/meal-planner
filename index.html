@@ -746,8 +746,13 @@ function renderShop(){
   V.shopBody.replaceChildren();
   const nHidden=hiddenKeys().length;
   const restoreBtn=()=>nHidden?h("div",{class:"restore-row"},btn("small ghost","rotate-ccw",`Show ${nHidden} removed item${nHidden===1?"":"s"}`,{onclick:restoreHidden})):null;
+  if(!total&&S.plan.length&&nHidden){
+    V.shopBody.append(h("div",{class:"ready",role:"status"},
+      tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."})),restoreBtn());
+    return;
+  }
   if(!total){
-    V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?(nHidden?"You removed everything on this list.":"Everything here is already in your pantry. Turn off Skip pantry items to see it."):"Add recipes to your week and their ingredients show up here."}),
+    V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?"Everything here is already in your pantry. Turn off Skip pantry items to see it.":"Add recipes to your week and their ingredients show up here."}),
       !S.plan.length&&btn("primary","book-open","Browse recipes",{onclick:()=>showTab("recipes")})),restoreBtn());
     return;
   }
