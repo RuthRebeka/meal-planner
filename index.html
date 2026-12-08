@@ -746,7 +746,7 @@ function renderAll(){
 }
 /* Each tab's title and subtitle are shown in the floral label in the middle of the top banner. */
 /* Banner art per tab (desktop, mobile); tabs not listed use the default table. */
-const HERO_ART={default:["banner-table-desktop.webp","banner-table-mobile.webp"],recipes:["banner-recipes-desktop.webp","banner-recipes-mobile.webp"]};
+const HERO_ART={default:["banner-table-desktop.webp","banner-table-mobile.webp"],recipes:["banner-recipes-desktop.webp","banner-recipes-mobile.webp"],shop:["banner-shop-desktop.webp","banner-shop-mobile.webp"]};
 function syncHeroArt(){
   const [d,m]=HERO_ART[S.tab]||HERO_ART.default,pic=document.querySelector(".hero-banner picture");
   if(!pic)return;
