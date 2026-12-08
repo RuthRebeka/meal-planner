@@ -745,7 +745,17 @@ function renderAll(){
   syncHero();
 }
 /* Each tab's title and subtitle are shown in the floral label in the middle of the top banner. */
+/* Banner art per tab (desktop, mobile); tabs not listed use the default table. */
+const HERO_ART={default:["banner-table-desktop.webp","banner-table-mobile.webp"],recipes:["banner-recipes-desktop.webp","banner-recipes-mobile.webp"]};
+function syncHeroArt(){
+  const [d,m]=HERO_ART[S.tab]||HERO_ART.default,pic=document.querySelector(".hero-banner picture");
+  if(!pic)return;
+  const src=pic.querySelector("source"),img=pic.querySelector("img"),base="images/art/";
+  if(src.getAttribute("srcset")!==base+d)src.setAttribute("srcset",base+d);
+  if(img.getAttribute("src")!==base+m)img.setAttribute("src",base+m);
+}
 function syncHero(){
+  syncHeroArt();
   const slot=document.getElementById("hero-slot"),t=S.me&&document.querySelector("#view .page-title");
   if(!t){slot.replaceChildren();return}
   const title=t.querySelector("h2").textContent,sub=(t.querySelector(".sub")||{}).textContent||"";
