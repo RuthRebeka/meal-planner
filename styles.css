@@ -581,3 +581,5 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
   .hero-slot .week-title h2{font-size:clamp(1.05rem,5.2vw,1.6rem);padding:3px 16px 5px;border-radius:20px}
   .hero-slot .sub{margin-top:8px;padding:1px 10px;font-size:clamp(.78rem,3.2vw,1rem)}
 }
+/* mobile: title centered both ways too (Ruth) */
+@media (max-width:899px){.hero-slot{align-items:center;padding-top:0}}
