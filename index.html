@@ -9,6 +9,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#FAF7F0">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -965,7 +969,7 @@ document.querySelectorAll(".tabs button").forEach(b=>{
   const fallback=()=>{const s=illo(NAV_ILLO[t],"nav-illo");s.setAttribute("viewBox",NAV_VB[NAV_ILLO[t]]);n.replaceChildren(s)};
   if(src){const im=h("img",{src,alt:"",class:"nav-img"});im.onerror=fallback;n.replaceChildren(im)}else fallback();
 });
-document.getElementById("brand-mark").replaceChildren(illo("bowl"));
+{const bm=document.getElementById("brand-mark"),im=h("img",{src:"icon-192.png",alt:""});im.onerror=()=>bm.replaceChildren(illo("bowl"));bm.replaceChildren(im)}
 
 if(!window.supabase||SUPABASE_URL.startsWith("PASTE_")||SUPABASE_ANON_KEY.startsWith("PASTE_")){
   showTab("week");
