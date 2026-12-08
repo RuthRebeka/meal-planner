@@ -471,3 +471,30 @@ span.star{padding:1px}
 .stars.sm button.star,.rcard .stars button.star,.meal .stars button.star{min-height:44px;margin-top:-9px;margin-bottom:-9px}
 .meal-title,.rcard-title{padding:11px 0;margin:-11px 0}
 .suggest .title{min-height:44px;padding:0}
+
+/* ---------- vintage storybook kitchen (from the style board) ---------- */
+:root{--bg:#F9F0D8;--cream:#F9F0D8;--card:#FFFAEA;--line:#E4D4A6;--butter:#F6E4AE;--sage:#E3E8C8;--frame:#5E7F3F;--frame-soft:color-mix(in srgb,#5E7F3F 45%,#E4D4A6)}
+body::before{content:"";display:block;height:16px;background:var(--gingham),var(--card);background-size:16px 16px;border-bottom:2px solid var(--frame-soft)}
+body{background:var(--bg)}
+.week-title h2,.shop-head h2,.sec-head h2{display:inline-block;padding:3px 20px 5px;background:var(--butter);border:2px solid var(--frame);border-radius:20px;box-shadow:0 0 0 3px var(--card),0 0 0 4.5px var(--frame-soft)}
+.sec-head .sub,.week-title .sub,.shop-head .sub{margin-top:8px}
+.overview{background:var(--sage);border:2px solid var(--frame-soft)}
+.suggest,.meal,.pick-row,.items,.rcard{border:1.5px solid var(--frame-soft);background-color:var(--card)}
+.board{border-color:var(--frame)}
+.board .meal{border-color:var(--frame-soft)}
+.cat-head{background:var(--butter);border:2px solid var(--frame-soft);border-radius:var(--r-lg)}
+.cat-head:hover{background:color-mix(in srgb,var(--butter) 80%,var(--sage))}
+.cat-ico{background:var(--card)}
+.cat-count{background:var(--card);border:1px solid var(--frame-soft)}
+.items{border-top-left-radius:var(--r-md);border-top-right-radius:var(--r-md)}
+.tabs{background:var(--butter);border:2px solid var(--frame);border-bottom:0;border-radius:22px 22px 0 0}
+.tabs button[aria-current="page"]{background:var(--herb);color:#fff}
+.tabs button:hover:not([aria-current="page"]){background:color-mix(in srgb,var(--card) 70%,transparent)}
+.rcard-body{text-align:center;justify-items:center}
+.rcard .stars{margin-left:0;justify-content:center}
+.rcard-meta{justify-content:center}
+.rcard-tag{background:var(--card);border-color:var(--frame-soft)}
+.ready{border-color:var(--frame);background:var(--butter)}
+.field,input[type=search],select{background:var(--card);border-color:var(--frame-soft)}
+.progress{background:color-mix(in srgb,var(--frame) 18%,var(--card));border:1px solid var(--frame-soft);height:12px}
+.progress-fill{background:var(--herb)}
