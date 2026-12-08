@@ -456,3 +456,18 @@ span.star{padding:1px}
 .ing li{align-items:center}
 .ing .ing-art{width:38px;height:38px}
 .ing .ing-art .ico{width:19px;height:19px}
+
+/* ---------- polish: small phones and touch targets ---------- */
+@media (max-width:360px){
+  .board{padding:26px 6px 6px;border-width:4px}
+  .board .day{padding-left:2px;padding-right:2px}
+  .board .meal{gap:8px}
+  .board .meal .thumb{width:56px;height:56px}
+  .meal .stars button.star{min-width:28px}
+}
+.stars button.star{min-height:44px;margin-top:-5px;margin-bottom:-5px}
+.meal-title,.rcard-title{padding:7px 0;margin:-7px 0}
+.tagrow button,.tagrow .chip{min-height:44px}
+.shop-item.checked{opacity:.7}
+.stars.sm button.star,.rcard .stars button.star,.meal .stars button.star{min-height:44px;margin-top:-9px;margin-bottom:-9px}
+.meal-title,.rcard-title{padding:11px 0;margin:-11px 0}
