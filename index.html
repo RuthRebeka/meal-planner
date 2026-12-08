@@ -137,8 +137,10 @@ function tabArt(tab,fallbackName,cls){
 const hashId=id=>[...String(id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const illoFor=id=>ILLO_NAMES[hashId(id)%ILLO_NAMES.length];
 /* A recipe's picture: its image (never cropped, never stretched) or a plate with a small illustration, on a soft tinted ground. */
+/* Recipe pictures are illustrations only (images/...); people's photos live in the photo section of each recipe. */
+const artSrc=r=>{const s=imgSrc(r.image);return s&&!isPhoto(s)?s:""};
 function artBox(r,cls){
-  const src=imgSrc(r.image),box=h("div",{class:"art "+(cls||"")+" tint-"+(hashId(r.id)%4)});
+  const src=artSrc(r),box=h("div",{class:"art "+(cls||"")+" tint-"+(hashId(r.id)%4)});
   if(src)box.append(h("img",{src,alt:"",loading:"lazy",decoding:"async",class:isPhoto(src)?"photo":""}));
   else box.append(h("div",{class:"plate","aria-hidden":"true"},illo(illoFor(r.id))));
   return box;
@@ -196,6 +198,9 @@ async function loadAll(){
     if(e)throw e;
     let pan={data:[]};try{pan=await sb.from("pantry_items").select("*").order("created_at")}catch(x){pan={error:x}}
     if(pan.error){console.error("pantry load failed",pan.error);pan={data:[]}}
+    let ph={data:[]};try{ph=await sb.from("recipe_photos").select("*").order("created_at")}catch(x){ph={error:x}}
+    if(ph.error){console.error("photos load failed",ph.error);ph={data:[]}}
+    S.photos={};(ph.data||[]).forEach(x=>{if(imgSrc(x.url))(S.photos[x.recipe_id]=S.photos[x.recipe_id]||[]).push({id:x.id,url:x.url,user:x.user_id,at:Date.parse(x.created_at)||0})});
     S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
     S.byId=Object.fromEntries(S.recipes.map(r=>[r.id,r]));
     const m={};rat.data.forEach(x=>{(m[x.recipe_id]=m[x.recipe_id]||{})[x.user_id]=x.stars});S.rmap=m;
@@ -249,7 +254,7 @@ function normName(n){const p=String(n||"").toLowerCase().replace(/\s+/g," ").tri
 const ck=key=>key.replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,120)||"item";
 
 function thumb(r,cls){
-  const src=imgSrc(r.image);
+  const src=artSrc(r);
   if(src)return h("img",{class:(cls||"thumb")+(isPhoto(src)?" photo":""),src,alt:"",loading:"lazy",width:"72",height:"72"});
   return cls?null:h("span",{class:"thumb ph","aria-hidden":"true"},illo(illoFor(r.id)));
 }
@@ -825,10 +830,46 @@ function renderDetail(){
       h("span",{class:"ing-name"},i.name,i.staple&&h("span",{class:"pantry-tag",text:"pantry"}))))):h("p",{class:"hint",text:"No ingredients saved."}),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
+    photoSection(r),
     (canEdit(r))&&h("div",{class:"row owner-row"},
       btn("","pencil","Edit",{onclick:()=>openForm(r)}),
       btn("danger","trash-2",Date.now()-delArm<4000?"Tap again to delete":"Delete",{onclick:()=>deleteRecipe(r)}))].filter(Boolean));
   sheet.scrollTop=top;
+}
+/* Photos people took of the dish, at the bottom of each recipe. Anyone signed in can add; you can remove your own (admins can remove any). */
+function photoSection(r){
+  const list=(S.photos&&S.photos[r.id])||[],busy=S.photoBusy===r.id;
+  const fmtDay=t=>t?new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"";
+  return h("section",{class:"photo-sec"},
+    h("div",{class:"sec-line"},h("h3",{text:"Your photos"}),
+      h("label",{class:"btn small"+(busy?" busy":""),"aria-disabled":busy?"true":"false"},ico("image-plus"),busy?"Uploading…":"Add a photo",
+        h("input",{type:"file",accept:"image/*",style:"display:none",disabled:busy,onchange:e=>addRecipePhoto(r,e.target)}))),
+    list.length?h("div",{class:"photo-grid"},list.map(p=>h("figure",{class:"photo-card"},
+      h("a",{href:p.url,target:"_blank",rel:"noopener noreferrer","aria-label":"Open photo by "+nameOf(p.user)},h("img",{src:p.url,alt:"Photo of "+r.title+" by "+nameOf(p.user),loading:"lazy",decoding:"async"})),
+      h("figcaption",{},h("span",{class:"who",text:nameOf(p.user)}),h("span",{class:"when",text:fmtDay(p.at)})),
+      (p.user===S.me||S.isAdmin)&&h("button",{type:"button",class:"photo-x","aria-label":"Remove this photo",onclick:()=>deleteRecipePhoto(r,p)},ico("x")))))
+    :h("p",{class:"hint",text:"Made this? Add a photo of how it turned out."}));
+}
+async function addRecipePhoto(r,input){
+  const f=input.files&&input.files[0];input.value="";if(!f||S.photoBusy)return;
+  S.photoBusy=r.id;renderDetail();
+  try{
+    const url=await uploadPhoto(await shrinkPhoto(f,true));
+    const ins=await sb.from("recipe_photos").insert({recipe_id:r.id,user_id:S.me,url}).select("*").single();
+    if(ins.error)throw ins.error;
+    (S.photos[r.id]=S.photos[r.id]||[]).push({id:ins.data.id,url,user:S.me,at:Date.parse(ins.data.created_at)||Date.now()});
+    toast("Photo added.");
+  }catch(e){toast("Photo upload failed: "+((e&&e.message)||"try again"))}
+  S.photoBusy=null;if(S.overlay==="detail")renderDetail();
+}
+async function deleteRecipePhoto(r,p){
+  if(S.photoDelArm!==p.id){S.photoDelArm=p.id;toast("Tap the x again to remove this photo.");setTimeout(()=>{if(S.photoDelArm===p.id)S.photoDelArm=null},4000);return}
+  S.photoDelArm=null;
+  const del=await sb.from("recipe_photos").delete().eq("id",p.id);
+  if(del.error){toast("Could not remove the photo.");return}
+  S.photos[r.id]=(S.photos[r.id]||[]).filter(x=>x.id!==p.id);
+  const m=p.url.match(/\/recipe-images\/(.+)$/);if(m)sb.storage.from("recipe-images").remove([decodeURIComponent(m[1])]).catch(()=>{});
+  renderDetail();toast("Photo removed.");
 }
 async function deleteRecipe(r){
   if(Date.now()-delArm>4000){delArm=Date.now();renderDetail();setTimeout(()=>{if(S.overlay==="detail")renderDetail()},4100);return}
@@ -839,25 +880,27 @@ async function deleteRecipe(r){
 
 /* ---------- overlay: form ---------- */
 /* ---------- photo upload ---------- */
-function shrinkPhoto(file){
+function shrinkPhoto(file,keepShape){
   return new Promise((res,rej)=>{
     const url=URL.createObjectURL(file),img=new Image();
     img.onload=()=>{
-      /* centered square crop, at most 800px */
-      const side=Math.min(img.width,img.height),out=Math.min(800,side);
-      const sx=(img.width-side)/2,sy=(img.height-side)/2;
-      const c=document.createElement("canvas");c.width=out;c.height=out;
-      const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,out,out);g.drawImage(img,sx,sy,side,side,0,0,out,out);
+      const c=document.createElement("canvas"),g=c.getContext("2d");
+      if(keepShape){
+        /* whole photo, longest side at most 1600px */
+        const sc=Math.min(1,1600/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+        g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+      }else{
+        /* centered square crop, at most 800px */
+        const side=Math.min(img.width,img.height),out=Math.min(800,side);
+        const sx=(img.width-side)/2,sy=(img.height-side)/2;
+        c.width=out;c.height=out;g.fillStyle="#fff";g.fillRect(0,0,out,out);g.drawImage(img,sx,sy,side,side,0,0,out,out);
+      }
       URL.revokeObjectURL(url);
       c.toBlob(b=>b?res(b):rej(new Error("Could not read that photo.")),"image/jpeg",0.85);
     };
     img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("That file isn't a photo this browser can read."))};
     img.src=url;
   });
-}
-async function pickPhoto(input){
-  const f=input.files&&input.files[0];if(!f)return;
-  try{F.blob=await shrinkPhoto(f);F.removeImage=false;renderForm()}catch(e){toast(e.message)}
 }
 async function uploadPhoto(blob){
   const path=`${S.me}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
@@ -869,16 +912,11 @@ const emptyIng=()=>({qty:"",unit:"",name:"",section:"Produce",staple:false});
 function openForm(r){
   F=r?{id:r.id,title:r.title||"",source:r.source||"",tags:(r.tags||[]).join(", "),
         ings:(r.ingredients||[]).map(i=>({qty:fmtQty(i.qty),unit:i.unit||"",name:i.name||"",section:SECTIONS.includes(i.section)?i.section:"Other",staple:!!i.staple})),
-        steps:(r.steps||[]).join("\n"),sides:r.sides||"",prep:r.prep?String(r.prep):"",cook:r.cook?String(r.cook):"",serv:r.servings?String(r.servings):"",image:r.image||"",blob:null,removeImage:false}
-     :{id:null,title:"",source:"",tags:"",ings:[emptyIng(),emptyIng(),emptyIng()],steps:"",sides:"",prep:"",cook:"",serv:"",image:"",blob:null,removeImage:false};
+        steps:(r.steps||[]).join("\n"),sides:r.sides||"",prep:r.prep?String(r.prep):"",cook:r.cook?String(r.cook):"",serv:r.servings?String(r.servings):""}
+     :{id:null,title:"",source:"",tags:"",ings:[emptyIng(),emptyIng(),emptyIng()],steps:"",sides:"",prep:"",cook:"",serv:""};
   openOverlay("form");renderForm();document.getElementById("sheet").scrollTop=0;
 }
 function bind(el,key){el.addEventListener("input",()=>{F[key]=el.value});return el}
-function photoPreview(){
-  if(F.blob){if(!F._url||F._blob!==F.blob){F._url=URL.createObjectURL(F.blob);F._blob=F.blob}return h("img",{class:"thumb",src:F._url,alt:""})}
-  const src=!F.removeImage&&imgSrc(F.image);
-  return src?h("img",{class:"thumb",src,alt:""}):null;
-}
 function renderForm(){
   const sheet=document.getElementById("sheet");
   const ingBox=h("div");
@@ -902,12 +940,7 @@ function renderForm(){
       h("label",{class:"lbl",for:"f-cook"},"Cook (min)",bind(h("input",{class:"field",id:"f-cook",type:"number",inputmode:"numeric",min:"1",max:"9999",value:F.cook}),"cook")),
       h("label",{class:"lbl",for:"f-serv"},"Serves",bind(h("input",{class:"field",id:"f-serv",type:"number",inputmode:"numeric",min:"1",max:"999",value:F.serv}),"serv"))),
     h("label",{class:"lbl",for:"f-source"},"Link to the original (optional)",bind(h("input",{class:"field",id:"f-source",type:"url",placeholder:"https://",value:F.source}),"source")),
-    h("div",{class:"lbl"},"Photo (optional)",
-      h("div",{class:"row photo-row"},
-        photoPreview(),
-        h("label",{class:"btn small"},ico("image-plus"),F.blob||(F.image&&!F.removeImage)?"Change photo":"Add photo",
-          h("input",{type:"file",accept:"image/*",style:"display:none",onchange:e=>pickPhoto(e.target)})),
-        (F.blob||(F.image&&!F.removeImage))&&btn("small ghost","x","Remove",{onclick:()=>{F.blob=null;F.removeImage=true;renderForm()}}))),
+    !F.id&&h("p",{class:"hint",text:"After you save, you can add photos of the dish at the bottom of the recipe."}),
     h("h3",{text:"Ingredients"}),ingBox,
     btn("small","plus","Add ingredient",{onclick:()=>{F.ings.push(emptyIng());renderForm()}}),
     h("label",{class:"lbl",for:"f-steps"},"Steps, one per line",bind(h("textarea",{class:"field",id:"f-steps",style:"min-height:140px",value:F.steps}),"steps")),
@@ -929,9 +962,6 @@ async function saveRecipe(){
     steps:F.steps.split("\n").map(s=>s.trim()).filter(Boolean)
   };
   let id=F.id;
-  if(F.blob){
-    try{data.image=await uploadPhoto(F.blob)}catch(e){toast("Photo upload failed: "+((e&&e.message)||"try again"));return}
-  }else if(F.removeImage){data.image=""}
   const ok=await mutate(null,async()=>{
     if(id)return sb.from("recipes").update(data).eq("id",id);
     const r=await sb.from("recipes").insert(data).select("id").single();
