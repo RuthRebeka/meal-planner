@@ -196,7 +196,7 @@ async function loadAll(){
     S.suggest=S.ownerUid&&!S.isAdmin?plan.data.filter(p=>p.user_id===S.ownerUid).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
     S.checks=new Set(chk.data.filter(x=>x.user_id===S.planUid).map(x=>x.item_key));
     S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
-    S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,auto:!!x.auto}));
+    S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section}));
     S.ready=true;S.failed=false;
   }catch(e){S.failed=true;S.errMsg=(e&&(e.message||e.code))||String(e);console.error("loadAll failed",e)}
   schedule();
@@ -325,27 +325,30 @@ function buildList(){
 }
 function itemText(e){return[e.hasQty?fmtQty(e.qty):"",e.unit,e.name].filter(Boolean).join(" ")}
 async function toggleItem(e){
-  /* Checking something off puts it in the pantry; unchecking removes it again only if checking added it. */
-  const done=e.extra?!!e.checked:S.checks.has(ck(e.key));
-  const sec=SECTIONS.includes(e.section)?e.section:"Other";
-  const add=!done&&!inPantry(e.name);
-  const drop=done?S.pantry.filter(p=>p.auto&&pantryKey(p.name)===pantryKey(e.name)):[];
-  const pantryLocal=()=>{
-    if(add)S.pantry.push({id:"tmp"+Date.now(),name:e.name,section:sec,auto:true});
-    if(drop.length)S.pantry=S.pantry.filter(p=>!drop.includes(p));
-  };
-  const pantryReqs=()=>[
-    ...(add?[sb.from("pantry_items").insert({user_id:S.planUid,name:String(e.name).trim().slice(0,120),section:sec,auto:true})]:[]),
-    ...drop.filter(p=>!String(p.id).startsWith("tmp")).map(p=>sb.from("pantry_items").delete().eq("id",p.id))];
-  if(!done)S.pop={id:e.extra?"x"+e.id:"i"+ck(e.key),at:Date.now()};
   if(e.extra){
-    await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.checked=!x.checked;pantryLocal()},
-      ()=>Promise.all([sb.from("extra_items").update({checked:!e.checked}).eq("id",e.id),...pantryReqs()]));
+    if(!e.checked)S.pop={id:"x"+e.id,at:Date.now()};
+    await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.checked=!x.checked},
+      ()=>sb.from("extra_items").update({checked:!e.checked}).eq("id",e.id));
     return;
   }
-  const id=ck(e.key);
-  await mutate(()=>{if(done)S.checks.delete(id);else S.checks.add(id);pantryLocal()},
-    ()=>Promise.all([done?sb.from("checked_items").delete().match({user_id:S.planUid,item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,item_key:id}),...pantryReqs()]));
+  const id=ck(e.key),has=S.checks.has(id);
+  if(!has)S.pop={id:"i"+id,at:Date.now()};
+  await mutate(()=>{if(has)S.checks.delete(id);else S.checks.add(id)},
+    ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,item_key:id}));
+}
+/* Checked-off items that are not in the pantry yet (the shopping list's own names, one per item). */
+function checkedForPantry(){
+  const seen=new Set(),out=[];
+  const add=(name,section)=>{const k=pantryKey(name);if(!k||seen.has(k)||inPantry(name))return;seen.add(k);out.push({name:String(name).trim(),section:SECTIONS.includes(section)?section:"Other"})};
+  buildList().filter(e=>S.checks.has(ck(e.key))).forEach(e=>add(e.name,e.section));
+  S.extras.filter(x=>x.checked).forEach(x=>add(x.name,x.section));
+  return out;
+}
+async function addCheckedToPantry(){
+  const items=checkedForPantry();if(!items.length)return;
+  const ok=await mutate(()=>{items.forEach((it,n)=>S.pantry.push({id:"tmp"+Date.now()+n,name:it.name,section:it.section}))},
+    ()=>sb.from("pantry_items").insert(items.map(it=>({user_id:S.planUid,name:it.name.slice(0,120),section:it.section}))));
+  if(ok)toast(`Added ${items.length} item${items.length===1?"":"s"} to your pantry.`);
 }
 async function addExtra(name,section){
   name=name.trim();if(!name)return false;
@@ -378,6 +381,7 @@ function buildViews(){
   V.progressFill=h("span",{class:"progress-fill"});
   V.progress=h("div",{class:"progress",role:"progressbar","aria-label":"Shopping list progress","aria-valuemin":"0","aria-valuemax":"100","aria-valuenow":"0"},V.progressFill);
   V.progressText=h("div",{class:"progress-text"});
+  V.toPantry=h("button",{type:"button",class:"btn small to-pantry",hidden:true,onclick:addCheckedToPantry});
   V.basketCount=h("span",{class:"basket-count"});
   V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},illo("basket"),V.basketCount);
   V.shopBody=h("div",{class:"shop-body"});
@@ -387,13 +391,13 @@ function buildViews(){
   V.panBody=h("div",{class:"shop-body"});
   V.pantryView=h("section",{},
     h("div",{class:"shop-head"},h("div",{},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),illo("cupboard","head-illo")),
-    h("p",{class:"hint",text:"What you keep at home. Anything you check off your shopping list is added here, and you can add or remove items yourself. Turn on Skip pantry items on the shopping list to hide what you already have."}),
+    h("p",{class:"hint",text:"What you keep at home. Add items yourself, or use Add checked items to pantry on your shopping list. Turn on Skip pantry items there to hide what you already have."}),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addPantry(V.panName.value,V.panSec.value))V.panName.value=""}},
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
     V.panBody);
   V.shop=h("section",{},
     h("div",{class:"shop-head"},h("div",{},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),V.basket),
-    h("div",{class:"progress-wrap"},V.progress,V.progressText),
+    h("div",{class:"progress-wrap"},V.progress,V.progressText),V.toPantry,
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
       h("label",{class:"toggle",for:"hide-done"},V.hideDone,"Hide completed")),
@@ -633,6 +637,7 @@ function toggleCat(k){
 }
 function renderShop(){
   V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;
+  {const n=checkedForPantry().length;V.toPantry.hidden=!n;V.toPantry.replaceChildren(ico("package"),`Add checked items to pantry (${n})`)}
   const list=buildList().map(e=>({...e,extra:false,done:S.checks.has(ck(e.key))}));
   const extras=S.extras.map(x=>({extra:true,id:x.id,name:x.name,section:SECTIONS.includes(x.section)?x.section:"Other",checked:!!x.checked,done:!!x.checked,from:[],hasQty:false,unit:"",qty:0}));
   const rows=[...list,...extras];
@@ -688,7 +693,7 @@ function renderPantry(){
   const n=S.pantry.length;
   document.getElementById("pantry-sub").textContent=n?`${n} thing${n===1?"":"s"} on hand`:"";
   V.panBody.replaceChildren();
-  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("cupboard","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and they will land here."})));return}
+  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("cupboard","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and use Add checked items to pantry."})));return}
   for(const sec of SHOP_ORDER){
     const its=S.pantry.filter(p=>(SECTIONS.includes(p.section)?p.section:"Other")===sec).sort((a,b)=>a.name.localeCompare(b.name));
     if(!its.length)continue;

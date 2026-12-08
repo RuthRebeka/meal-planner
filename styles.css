@@ -507,3 +507,4 @@ body{background:var(--bg)}
 .item.static:active{background:none}
 .have-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--frame-soft);border-radius:99px;background:var(--card);color:var(--herb-deep);font-size:.72rem;font-weight:600;vertical-align:middle}
 .tabs button{padding-left:2px;padding-right:2px;font-size:.8rem}
+.to-pantry{margin:0 0 12px}.to-pantry[hidden]{display:none}
