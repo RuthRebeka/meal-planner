@@ -530,3 +530,18 @@ body{background:var(--bg)}
 main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
 .toast{bottom:calc(env(safe-area-inset-bottom) + 100px)}
 .tabs .nav-illo{overflow:visible}
+/* long titles: clamp the text itself so the button's tap padding can't reveal a third line */
+.meal-title,.rcard-title{display:block;overflow:visible;-webkit-line-clamp:unset}
+.meal-title>.clamp,.rcard-title>.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* keep the dotted line above the today highlight */
+.board .day.today{border-top-color:color-mix(in srgb,var(--brown) 40%,transparent);background-clip:padding-box}
+.board .day.today:first-child{border-top-color:transparent}
+@media (min-width:900px){.board .day.today:nth-child(2){border-top-color:transparent}}
+/* today: same inner width as the other days, so the card lines up and never overflows */
+.board .day.today{padding-left:4px;padding-right:4px;box-shadow:inset 0 0 0 1.5px var(--honey)}
+.board .day.today .day-head{margin-left:6px;margin-right:4px}
+@media (max-width:360px){.board .day.today{padding-left:2px;padding-right:2px}}
+/* highlight drawn a few px below the row's dotted line so the line stays visible */
+.board .day.today{position:relative;isolation:isolate;background:none;box-shadow:none;padding-top:16px}
+.board .day.today::before{content:"";position:absolute;inset:6px 0 0;z-index:-1;background:var(--butter);border-radius:var(--r-md);box-shadow:inset 0 0 0 1.5px var(--honey)}
+.board .day.today:first-child::before{inset:0}

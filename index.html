@@ -431,7 +431,7 @@ function recipeCard(r){
         "aria-label":on?`Remove ${r.title} from my week`:`Add ${r.title} to my week`,title:on?"In your week":"Add to week",
         onclick:()=>toggleWeek(r)},ico(on?"calendar-check":"calendar-plus"))),
     h("div",{class:"rcard-body"},
-      h("button",{type:"button",class:"rcard-title",text:r.title,onclick:()=>openDetail(r.id)}),
+      h("button",{type:"button",class:"rcard-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       stars(a.mine,n=>rate(r.id,n),{sm:true}),
       (t||r.sample)&&h("div",{class:"rcard-meta"},
         t&&h("span",{class:"time"},ico("clock"),t),
@@ -522,7 +522,7 @@ function mealRow(p,r){
   return h("li",{class:"meal"},
     thumb(r),
     h("div",{class:"meal-text"},
-      h("button",{type:"button",class:"meal-title",text:r.title,onclick:()=>openDetail(r.id)}),
+      h("button",{type:"button",class:"meal-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       r.sides&&h("div",{class:"meal-sides",text:"With "+r.sides}),
       stars(a.mine,n=>rate(r.id,n),{sm:true})),
     h("button",{type:"button",class:"icon-btn","aria-label":`Options for ${r.title}`,"aria-haspopup":"menu",
@@ -586,7 +586,7 @@ function renderPick(){
       .sort((a,b)=>(ratingsFor(b.id).avg-ratingsFor(a.id).avg)||a.title.localeCompare(b.title));
     list.replaceChildren(...(rs.length?rs.map(r=>{const a=ratingsFor(r.id);return h("li",{class:"pick-row"},
       thumb(r),
-      h("div",{class:"meal-text"},h("div",{class:"meal-title static",text:r.title}),
+      h("div",{class:"meal-text"},h("div",{class:"meal-title static"},h("span",{class:"clamp",text:r.title})),
         h("div",{class:"rating-note",text:a.n?`Average ${a.avg.toFixed(1)} from ${a.n} rating${a.n>1?"s":""}`:"No ratings yet"})),
       btn("small primary","plus","Add",{"aria-label":`Add ${r.title} to ${DAYNAMES[S.pickDay]}`,onclick:()=>addToDay(r,S.pickDay)}))})
       :[h("li",{class:"hint",text:S.recipes.length?"No recipes to add. Everything is already in your week, or nothing matches.":"No recipes yet."})]));
