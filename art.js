@@ -28,7 +28,7 @@ const ART = {
     broccoli:   { file: "ing-broccoli.png", aliases: ["broccoli floret"] },
     mushroom:   { file: "ing-mushroom.png", aliases: ["cremini", "button mushroom", "portobello"] },
     spinach:    { file: null, aliases: ["baby spinach"] },
-    lettuce:    { file: null, aliases: ["romaine", "iceberg", "salad greens"] },
+    lettuce:    { file: "ing-romaine.png", aliases: ["romaine", "iceberg", "salad greens"] },
     cucumber:   { file: "ing-cucumber.png", aliases: [] },
     lemon:      { file: "ing-lemon.png", aliases: ["lemon juice"] },
     lime:       { file: "ing-lime.png", aliases: ["lime juice"] },
