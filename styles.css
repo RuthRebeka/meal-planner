@@ -583,3 +583,6 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 }
 /* mobile: title centered both ways too (Ruth) */
 @media (max-width:899px){.hero-slot{align-items:center;padding-top:0}}
+/* mobile banner zoomed in 10%, same box size (Ruth) */
+.hero-banner picture{display:block;overflow:hidden}
+@media (max-width:899px){.hero-banner picture img{transform:scale(1.1);transform-origin:50% 50%}}
