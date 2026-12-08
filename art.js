@@ -21,7 +21,7 @@ const ART = {
     "red onion": { file: "ing-red-onion.png", aliases: ["purple onion"], keepWords: true },
     garlic:     { file: "ing-garlic.png", aliases: ["garlic clove"] },
     tomato:     { file: "ing-tomato.png", aliases: ["cherry tomato", "roma tomato", "grape tomato"] },
-    potato:     { file: null, aliases: ["russet potato", "yukon gold potato", "new potato"] },
+    potato:     { file: "ing-potato.png", aliases: ["russet potato", "yukon gold potato", "new potato"] },
     carrot:     { file: null, aliases: [] },
     celery:     { file: null, aliases: [] },
     "bell pepper": { file: null, aliases: ["capsicum", "sweet pepper"] },
