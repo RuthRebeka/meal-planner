@@ -289,10 +289,6 @@ async function clearWeek(){
   await mutate(()=>{S.plan=[];S.checks=new Set();S.extras=[]},
     ()=>Promise.all([sb.from("week_plan").delete().eq("user_id",S.planUid),sb.from("checked_items").delete().eq("user_id",S.planUid),sb.from("extra_items").delete().eq("user_id",S.planUid)]));
 }
-function weekLabel(){
-  const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));
-  return "Week of "+d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
-}
 
 /* ---------- shopping list ---------- */
 function buildList(){
@@ -409,7 +405,6 @@ function renderSuggested(){
   if(!items.length)return;
   const left=items.filter(x=>!inPlan(x.r.id));
   V.suggestBox.append(h("div",{class:"suggest"},
-    illo("sprig","suggest-art"),
     h("div",{class:"sec-head",style:"margin:0 0 10px"},
       h("div",{},h("h2",{text:"Suggested week"}),h("div",{class:"sub",text:"Planned by "+(S.names[S.ownerUid]||"the organizer")})),
       btn("small primary",left.length?"plus":"check",left.length?"Use this week":"All added",{disabled:!left.length,onclick:useSuggested})),
