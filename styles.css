@@ -550,3 +550,5 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
 /* bigger nav icons */
 .tabs .nav-ico,.tabs .nav-illo,.tabs .nav-img{width:40px;height:40px}
 .tabs button{gap:3px}
+/* tab illustrations reused in headers, basket and empty states */
+img.illo.art-img{object-fit:contain;display:block}

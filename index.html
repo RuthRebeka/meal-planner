@@ -123,6 +123,12 @@ const svgEl=(inner,vb,cls)=>{const s=document.createElementNS("http://www.w3.org
 const ico=(name,cls)=>svgEl(ICONS[name]||"","0 0 24 24","ico"+(cls?" "+cls:""));
 const illo=(name,cls)=>svgEl(ILLO[name]||"","0 0 64 64","illo"+(cls?" "+cls:""));
 const ILLO_NAMES=["bowl","tomato","sprig"];
+/* A tab's illustration from art.js (used outside the nav too), falling back to the inline drawing. */
+function tabArt(tab,fallbackName,cls){
+  const src=typeof ART!=="undefined"&&ART.navSrc(tab),fb=()=>illo(fallbackName==="pantry"?"cupboard":fallbackName,cls);
+  if(!src)return fb();
+  const im=h("img",{src,alt:"",class:"illo art-img"+(cls?" "+cls:"")});im.onerror=()=>im.replaceWith(fb());return im;
+}
 const hashId=id=>[...String(id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const illoFor=id=>ILLO_NAMES[hashId(id)%ILLO_NAMES.length];
 /* A recipe's picture: its image (never cropped, never stretched) or a plate with a small illustration, on a soft tinted ground. */
@@ -383,14 +389,14 @@ function buildViews(){
   V.progressText=h("div",{class:"progress-text"});
   V.toPantry=h("button",{type:"button",class:"btn small to-pantry",hidden:true,onclick:addCheckedToPantry});
   V.basketCount=h("span",{class:"basket-count"});
-  V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},illo("basket"),V.basketCount);
+  V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},tabArt("shop","basket"),V.basketCount);
   V.shopBody=h("div",{class:"shop-body"});
   V.panName=h("input",{class:"field",id:"pan-name",type:"text",placeholder:"Add an item, like olive oil","aria-label":"Pantry item",maxlength:"120",autocomplete:"off"});
   V.panSec=h("select",{class:"field","aria-label":"Pantry section"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));
   V.panSec.value="Pantry";
   V.panBody=h("div",{class:"shop-body"});
   V.pantryView=h("section",{},
-    h("div",{class:"shop-head"},h("div",{},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),illo("cupboard","head-illo")),
+    h("div",{class:"shop-head"},h("div",{},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),tabArt("pantry","pantry","head-illo")),
     h("p",{class:"hint",text:"What you keep at home. Add items yourself, or use Add checked items to pantry on your shopping list. Turn on Skip pantry items there to hide what you already have."}),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addPantry(V.panName.value,V.panSec.value))V.panName.value=""}},
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
@@ -671,7 +677,7 @@ function renderShop(){
       e.extra&&h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x")));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
-    illo("basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
+    tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
     celebrate&&h("div",{class:"sparkles","aria-hidden":"true"},[0,1,2,3,4,5,6].map(i=>h("span",{class:"sp s"+i,style:`animation-delay:${i*60-cAge}ms`},illo("sparkle"))))));
   for(const sec of SHOP_ORDER){
     const all=rows.filter(e=>e.section===sec);
@@ -693,7 +699,7 @@ function renderPantry(){
   const n=S.pantry.length;
   document.getElementById("pantry-sub").textContent=n?`${n} thing${n===1?"":"s"} on hand`:"";
   V.panBody.replaceChildren();
-  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("cupboard","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and use Add checked items to pantry."})));return}
+  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},tabArt("pantry","pantry","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and use Add checked items to pantry."})));return}
   for(const sec of SHOP_ORDER){
     const its=S.pantry.filter(p=>(SECTIONS.includes(p.section)?p.section:"Other")===sec).sort((a,b)=>a.name.localeCompare(b.name));
     if(!its.length)continue;
