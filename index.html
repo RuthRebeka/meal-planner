@@ -14,7 +14,7 @@
 <body>
 
 <header class="top"><div class="brand"><span class="brand-mark" id="brand-mark"></span><h1>Meal Planner</h1></div><span class="who" id="who"></span></header>
-<div class="hero-banner" aria-hidden="true"><img class="hero-desktop" src="images/art/banner-desktop.webp" alt="" width="2850" height="600" decoding="async"></div>
+<div class="hero-banner" aria-hidden="true"><img class="hero-desktop" src="images/art/banner-desktop.webp" alt="" width="2850" height="600" decoding="async"><div class="hero-slot" id="hero-slot"></div></div>
 <div class="banner" id="banner"></div>
 <main id="view"><div class="empty"><p>Loading…</p></div></main>
 <nav class="tabs" id="tabs" aria-label="Sections" hidden>
@@ -547,6 +547,9 @@ function renderWeek(){
   const covered=new Set(items.map(x=>x.p.day||0).filter(Boolean)).size;
   const armed=Date.now()-S.confirmClear<=4000;
 
+  /* on desktop the title sits in the middle of the top banner */
+  document.getElementById("hero-slot").replaceChildren(
+    h("div",{class:"week-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})));
   V.weekHead.replaceChildren(
     h("div",{class:"week-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})),
     h("div",{class:"overview"},
@@ -736,6 +739,7 @@ function renderAll(){
   renderBanner();renderWho();
   if(!S.me)return;
   renderNav();
+  if(S.tab!=="week")document.getElementById("hero-slot").replaceChildren();
   if(S.tab==="week")renderWeek();else if(S.tab==="recipes")renderRecipes();else if(S.tab==="pantry")renderPantry();else renderShop();
   if(S.overlay==="detail")renderDetail();
 }

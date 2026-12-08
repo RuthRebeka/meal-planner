@@ -556,3 +556,11 @@ img.illo.art-img{object-fit:contain;display:block}
 .hero-banner{display:none;max-width:var(--col);margin:6px auto 0;padding:0 16px}
 .hero-banner img{display:block;width:100%;height:auto}
 @media (min-width:900px){.hero-banner{display:block}}
+/* banner title slot (My Week on desktop) */
+.hero-banner{position:relative}
+.hero-slot{position:absolute;top:0;bottom:0;left:16px;right:16px;display:flex;align-items:center;justify-content:center;padding-bottom:4%;text-align:center;pointer-events:none}
+.hero-slot:empty{display:none}
+.hero-slot .week-title{margin:0}
+.hero-slot .week-title h2{font-size:clamp(1.15rem,1.75vw,1.6rem);padding-left:16px;padding-right:16px}
+.hero-slot .sub{display:table;margin:10px auto 0;padding:2px 12px;background:var(--card);border:1.5px solid var(--frame-soft);border-radius:99px;color:var(--ink);font-weight:600}
+@media (min-width:900px){.week-head>.week-title{display:none}}
