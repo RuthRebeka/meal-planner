@@ -590,3 +590,11 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .hero-slot .week-title h2{display:flex;align-items:center;justify-content:center;aspect-ratio:1200/393;width:clamp(200px,32vw,440px);padding:0 0 1% 0;margin:0;background:url("images/art/title-label.webp") center/100% 100% no-repeat;border:0;border-radius:0;box-shadow:none;font-size:clamp(1rem,2.6vw,2.4rem);line-height:1;white-space:nowrap}
 @media (max-width:899px){.hero-slot .week-title h2{width:clamp(170px,56vw,300px);font-size:clamp(.95rem,4.6vw,1.5rem);padding:0}}
 .hero-slot .sub{margin-top:6px}
+/* every tab's title lives in the banner label; hide the in-page copy */
+#view .page-title{display:none}
+.book-head{justify-content:flex-end}
+.shop-head{justify-content:flex-end}
+.shop-head .head-illo{display:none}
+.shop-head img.head-illo{display:none}
+/* empty subtitle keeps its space so the label sits in the same spot on every tab */
+.hero-slot .sub.empty{visibility:hidden}

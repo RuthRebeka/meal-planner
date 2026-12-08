@@ -376,7 +376,7 @@ function buildViews(){
   V.list=h("ul",{class:"rgrid"});
   V.recipes=h("section",{},
     h("div",{class:"book-head"},
-      h("div",{},h("h2",{text:"My Cookbook"}),h("div",{class:"sub",id:"recipes-sub"})),
+      h("div",{class:"page-title"},h("h2",{text:"My Cookbook"}),h("div",{class:"sub",id:"recipes-sub"})),
       btn("primary","plus","Add recipe",{onclick:()=>openForm(null)})),
     h("div",{class:"search search-lg"},ico("search"),V.q),
     V.tags,
@@ -399,13 +399,13 @@ function buildViews(){
   V.panSec.value="Pantry";
   V.panBody=h("div",{class:"shop-body"});
   V.pantryView=h("section",{},
-    h("div",{class:"shop-head"},h("div",{},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),tabArt("pantry","pantry","head-illo")),
+    h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),tabArt("pantry","pantry","head-illo")),
     h("p",{class:"hint",text:"What you keep at home. Add items yourself, or use Add checked items to pantry on your shopping list. Turn on Skip pantry items there to hide what you already have."}),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addPantry(V.panName.value,V.panSec.value))V.panName.value=""}},
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
     V.panBody);
   V.shop=h("section",{},
-    h("div",{class:"shop-head"},h("div",{},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),V.basket),
+    h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"})),V.basket),
     h("div",{class:"progress-wrap"},V.progress,V.progressText),V.toPantry,
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
@@ -552,11 +552,8 @@ function renderWeek(){
   const covered=new Set(items.map(x=>x.p.day||0).filter(Boolean)).size;
   const armed=Date.now()-S.confirmClear<=4000;
 
-  /* on desktop the title sits in the middle of the top banner */
-  document.getElementById("hero-slot").replaceChildren(
-    h("div",{class:"week-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})));
   V.weekHead.replaceChildren(
-    h("div",{class:"week-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})),
+    h("div",{class:"week-title page-title"},h("h2",{text:"What's cooking?"}),h("div",{class:"sub",text:weekRange(ds)})),
     h("div",{class:"overview"},
       h("div",{class:"overview-main"},
         h("div",{class:"overview-count"},h("strong",{text:String(items.length)}),items.length===1?" meal planned":" meals planned"),
@@ -742,11 +739,22 @@ function renderBanner(){
 }
 function renderAll(){
   renderBanner();renderWho();
-  if(!S.me)return;
+  if(!S.me){syncHero();return}
   renderNav();
-  if(S.tab!=="week")document.getElementById("hero-slot").replaceChildren();
   if(S.tab==="week")renderWeek();else if(S.tab==="recipes")renderRecipes();else if(S.tab==="pantry")renderPantry();else renderShop();
   if(S.overlay==="detail")renderDetail();
+  syncHero();
+}
+/* Each tab's title and subtitle are shown in the floral label in the middle of the top banner. */
+function syncHero(){
+  const slot=document.getElementById("hero-slot"),t=S.me&&document.querySelector("#view .page-title");
+  if(!t){slot.replaceChildren();return}
+  const title=t.querySelector("h2").textContent,sub=(t.querySelector(".sub")||{}).textContent||"";
+  slot.replaceChildren(h("div",{class:"week-title"},h("h2",{text:title}),h("div",{class:"sub"+(sub?"":" empty"),text:sub||"\u00a0"})));
+}
+/* keep the banner label in step when a tab re-renders on its own (search, filters, checking items) */
+for(const [get,set] of [[()=>renderWeek,f=>renderWeek=f],[()=>renderRecipes,f=>renderRecipes=f],[()=>renderShop,f=>renderShop=f],[()=>renderPantry,f=>renderPantry=f]]){
+  const orig=get();set(function(...a){const r=orig.apply(this,a);syncHero();return r});
 }
 let raf=0;
 function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;renderAll()});setTimeout(()=>{if(raf){cancelAnimationFrame(raf);raf=0;renderAll()}},250)}
