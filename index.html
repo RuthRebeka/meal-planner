@@ -388,11 +388,6 @@ async function hideItem(e){
   const ok=await mutate(()=>{S.checks.add(id)},()=>sb.from("checked_items").upsert({user_id:S.planUid,week_start:curWs(),item_key:id}));
   if(ok)toast(`Removed ${e.name} from the list.`);
 }
-async function restoreHidden(){
-  const ks=hiddenKeys();if(!ks.length)return;
-  const ok=await mutate(()=>{ks.forEach(k=>S.checks.delete(k))},()=>sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",curWs()).in("item_key",ks));
-  if(ok)toast("Removed items are back on the list.");
-}
 function itemText(e){return[e.hasQty?fmtQty(e.qty):"",e.unit,e.name].filter(Boolean).join(" ")}
 async function toggleItem(e){
   if(e.extra){
@@ -745,15 +740,14 @@ function renderShop(){
   const cAge=Date.now()-(V.celebrateAt||0),celebrate=cAge<1300;V.prevLeft=left;V.lastDone=doneN;
   V.shopBody.replaceChildren();
   const nHidden=hiddenKeys().length;
-  const restoreBtn=()=>nHidden?h("div",{class:"restore-row"},btn("small ghost","rotate-ccw",`Show ${nHidden} removed item${nHidden===1?"":"s"}`,{onclick:restoreHidden})):null;
   if(!total&&S.plan.length&&nHidden){
     V.shopBody.append(h("div",{class:"ready",role:"status"},
-      tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."})),restoreBtn());
+      tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."})));
     return;
   }
   if(!total){
     V.shopBody.append(h("div",{class:"empty",style:"margin-top:16px"},illo("bowl","empty-art"),h("p",{text:S.plan.length?"Everything here is already in your pantry. Turn off Skip pantry items to see it.":"Add recipes to your week and their ingredients show up here."}),
-      !S.plan.length&&btn("primary","book-open","Browse recipes",{onclick:()=>showTab("recipes")})),restoreBtn());
+      !S.plan.length&&btn("primary","book-open","Browse recipes",{onclick:()=>showTab("recipes")})));
     return;
   }
   const row=e=>{
@@ -786,7 +780,6 @@ function renderShop(){
         ico("chevron-down","chev")),
       open&&h("ul",{class:"items"},its.map(row))));
   }
-  const rb=restoreBtn();if(rb)V.shopBody.append(rb);
 }
 
 function renderPantry(){
