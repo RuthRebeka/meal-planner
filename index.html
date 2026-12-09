@@ -733,7 +733,7 @@ function searchCatalog(q){
 function productPicker(e){
   const cur=priceFor(e.name),list=h("ul",{class:"pick-list"});
   const fill=()=>{const r=searchCatalog(q.value);list.replaceChildren(...(r.length?r.map(P=>h("li",{},h("button",{type:"button",class:"pick-item"+(cur&&cur.P===P?" on":""),onclick:()=>linkProduct(e.name,P)},
-      h("span",{class:"pk-t",text:P.title}),h("span",{class:"pk-p",text:`${storeName(P)} · ${money(P.p)} · ${sizeText({s:P.s,u:cu(P.u)})}`})))):[h("li",{class:"pick-none",text:"Nothing found. Try a shorter word."})]))};
+      h("span",{class:"pk-t",text:P.title}),h("span",{class:"pk-p",text:`${storeName(P)} · ${money(P.p)} · ${sizeText({s:P.s,u:cu(P.u)})}`})))):[h("li",{class:"pick-none",text:"Not in the store list yet. Try a shorter word, or type your own price. Items the family uses get added each Sunday."})]))};
   const q=h("input",{class:"field pick-q",id:"pick-q",type:"search",value:S.pick&&S.pick.q!=null?S.pick.q:cleanItem(e.name),placeholder:"Search all stores","aria-label":`Search store items for ${e.name}`,autocomplete:"off",
     oninput:()=>{S.pick={k:priceKey(e.name),q:q.value};fill()},onkeydown:ev=>{if(ev.key==="Enter")ev.preventDefault()}});
   fill();
