@@ -99,7 +99,7 @@ const ART = {
     broth:      { file: "ing-chicken-broth.png", aliases: ["stock", "bouillon", "bullion"] },
     "chicken broth": { file: "ing-chicken-broth.png", aliases: ["chicken stock", "chicken bouillon", "chicken bullion", "chicken bouillon cube", "chicken base"], keepWords: true },
     "beef broth": { file: "ing-beef-broth.png", aliases: ["beef stock", "beef bouillon", "beef bullion", "beef bouillon cube", "beef base", "better than bouillon beef"], keepWords: true },
-    "vegetable broth": { file: "ing-vegetable-broth.png", aliases: ["vegetable stock", "veggie broth", "mirepoix broth concentrate", "mirepoix broth", "mushroom broth concentrate", "mushroom broth"], keepWords: true },
+    "vegetable broth": { file: "ing-vegetable-broth.png", aliases: ["vegetable stock", "veggie broth", "vegetable bullion", "vegetable bouillon", "vegetable bouillon cube", "veggie bullion", "veggie bouillon", "mirepoix broth concentrate", "mirepoix broth", "mushroom broth concentrate", "mushroom broth"], keepWords: true },
     chives:     { file: "ing-chives.png", aliases: ["chive", "fresh chives"] },
     ginger:     { file: "ing-ginger.png", aliases: ["ginger paste", "fresh ginger", "ground ginger", "ginger root"] },
     sauce:      { file: null, aliases: ["marinara", "pasta sauce", "tomato sauce", "salsa", "gravy", "alfredo sauce", "bbq sauce", "hot sauce", "soy sauce", "ketchup"] },
