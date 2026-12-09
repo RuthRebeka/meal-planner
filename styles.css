@@ -765,3 +765,34 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .star{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .star.half svg{grid-area:1/1}
 .star.half svg+svg{fill:var(--honey);color:var(--honey-ink);clip-path:inset(0 50% 0 0)}
+
+/* ---------- Photo reactions + lightbox (Dec 9) ---------- */
+.react-bar{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 0}
+.react{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:44px;min-height:44px;padding:0 8px;border:2px solid var(--frame-soft);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.9rem;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.react .emo{font-size:1.15rem;line-height:1}
+.react.on{background:color-mix(in srgb,var(--butter) 60%,var(--card));border-color:var(--frame)}
+.react.add{color:var(--muted);border-style:dashed}
+.react.add svg{width:20px;height:20px}
+.react:focus-visible{outline:3px solid var(--frame);outline-offset:2px}
+@media (max-width:360px){.react{min-width:44px;padding:0 6px;gap:2px}.react .emo{font-size:1.05rem}}
+@media (prefers-reduced-motion:no-preference){.react.on .emo{animation:react-pop .25s ease-out}}
+@keyframes react-pop{50%{transform:scale(1.3)}}
+.photo-card a{cursor:zoom-in}
+
+.lightbox{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:calc(56px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));background:rgba(28,24,18,.88);overscroll-behavior:contain}
+.lightbox[hidden]{display:none}
+.lb-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:min(100%,1000px);max-height:100%;min-height:0}
+.lb-fig img{display:block;max-width:100%;max-height:calc(100dvh - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0;object-fit:contain;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);background:var(--sage)}
+.lb-cap{width:100%;max-width:520px;background:var(--card);border:2px solid var(--frame-soft);border-radius:var(--r-lg);padding:8px 10px;color:var(--ink)}
+.lb-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:.9rem;padding:0 2px 6px}
+.lb-who span{color:var(--muted);font-size:.82rem}
+.lb-count{margin-left:auto}
+.lb-cap .react-bar{padding:0;gap:6px}
+.lb-close,.lb-nav{position:absolute;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;z-index:1}
+.lb-close{top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right))}
+.lb-nav{top:50%;transform:translateY(-50%)}
+.lb-nav.prev{left:calc(6px + env(safe-area-inset-left))}
+.lb-nav.next{right:calc(6px + env(safe-area-inset-right))}
+.lb-close svg,.lb-nav svg{width:24px;height:24px}
+@media (max-width:640px){.lb-nav{top:auto;bottom:auto;top:calc(6px + env(safe-area-inset-top));transform:none}.lb-nav.prev{left:calc(8px + env(safe-area-inset-left))}.lb-nav.next{right:calc(64px + env(safe-area-inset-right))}}
+.toast{z-index:1100}

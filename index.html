@@ -99,6 +99,8 @@ const ICONS={
 "ellipsis-vertical":'<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
 "chevron-left":'<path d="m15 18-6-6 6-6"/>',
 "chevron-right":'<path d="m9 18 6-6-6-6"/>',
+"smile-plus":'<path d="M22 11v1a10 10 0 1 1-9-10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/><path d="M16 5h6"/><path d="M19 2v6"/>',
+"chevron-right":'<path d="m9 18 6-6-6-6"/>',
 "send":'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
 "info":'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
 "user":'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -208,6 +210,9 @@ async function loadAll(){
     if(pan.error){console.error("pantry load failed",pan.error);pan={data:[]}}
     let ph={data:[]};try{ph=await sb.from("recipe_photos").select("*").order("created_at")}catch(x){ph={error:x}}
     if(ph.error){console.error("photos load failed",ph.error);ph={data:[]}}
+    let rx={data:[]};try{rx=await sb.from("photo_reactions").select("photo_id,user_id,emoji")}catch(x){rx={error:x}}
+    if(rx.error){console.error("reactions load failed",rx.error);rx={data:[]}}
+    S.reacts={};(rx.data||[]).forEach(x=>{const m=S.reacts[x.photo_id]=S.reacts[x.photo_id]||{};(m[x.emoji]=m[x.emoji]||[]).push(x.user_id)});
     let sw={data:[]};try{sw=await sb.from("shared_weeks").select("*")}catch(x){sw={error:x}}
     if(sw.error){console.error("shared weeks load failed",sw.error);sw={data:[]}}
     let fr={data:[]};try{fr=await sb.from("friendships").select("*")}catch(x){fr={error:x}}
@@ -1074,10 +1079,73 @@ function photoSection(r){
       h("label",{class:"btn small"+(busy?" busy":""),"aria-disabled":busy?"true":"false"},ico("image-plus"),busy?"Uploading…":"Add a photo",
         h("input",{type:"file",accept:"image/*",style:"display:none",disabled:busy,onchange:e=>addRecipePhoto(r,e.target)}))),
     list.length?h("div",{class:"photo-grid"},list.map(p=>h("figure",{class:"photo-card"},
-      h("a",{href:p.url,target:"_blank",rel:"noopener noreferrer","aria-label":"Open photo by "+nameOf(p.user)},h("img",{src:p.url,alt:"Photo of "+r.title+" by "+nameOf(p.user),loading:"lazy",decoding:"async"})),
+      h("a",{href:p.url,target:"_blank",rel:"noopener noreferrer","aria-label":"Open larger photo by "+nameOf(p.user),onclick:e=>{e.preventDefault();openLightbox(r.id,p.id)}},h("img",{src:p.url,alt:"Photo of "+r.title+" by "+nameOf(p.user),loading:"lazy",decoding:"async"})),
       h("figcaption",{},h("span",{class:"who",text:nameOf(p.user)}),h("span",{class:"when",text:fmtDay(p.at)})),
+      reactBar(r.id,p,false),
       (p.user===S.me||S.isAdmin)&&h("button",{type:"button",class:"photo-x","aria-label":"Remove this photo",onclick:()=>deleteRecipePhoto(r,p)},ico("x")))))
     :h("p",{class:"hint",text:"Made this? Add a photo of how it turned out. You, your household and your friends see these."}));
+}
+/* Emoji reactions on photos: one of each per person, visible to whoever can see the photo. */
+const REACTS=[["thumbs","\u{1F44D}","Thumbs up"],["heart","\u2764\uFE0F","Love it"],["yum","\u{1F60B}","Looks yummy"],["fire","\u{1F525}","Fire"],["clap","\u{1F44F}","Well done"]];
+function reactBar(rid,p,full){
+  const m=(S.reacts&&S.reacts[p.id])||{};
+  const shown=full?REACTS:REACTS.filter(([k])=>(m[k]||[]).length);
+  const chips=shown.map(([k,e,label])=>{
+    const who=m[k]||[],mine=who.includes(S.me),n=who.length;
+    const names=who.map(nameOf).filter(Boolean).join(", ");
+    return h("button",{type:"button",class:"react"+(mine?" on":""),"aria-pressed":mine?"true":"false",
+      "aria-label":label+(n?", "+n+(names?" ("+names+")":""):"")+(mine?". Tap to remove yours":""),title:names||label,
+      onclick:e=>{e.stopPropagation();toggleReact(rid,p,k)}},h("span",{class:"emo","aria-hidden":"true",text:e}),n?h("span",{class:"n",text:String(n)}):null)});
+  if(!full)chips.push(h("button",{type:"button",class:"react add","aria-label":"Add a reaction",title:"React",onclick:e=>{e.stopPropagation();openLightbox(rid,p.id)}},ico("smile-plus")));
+  return h("div",{class:"react-bar"+(full?" full":"")},chips);
+}
+async function toggleReact(rid,p,k){
+  if(!S.me)return;
+  const key=p.id+"|"+k;S.reactBusy=S.reactBusy||new Set();if(S.reactBusy.has(key))return;S.reactBusy.add(key);
+  const m=S.reacts[p.id]=S.reacts[p.id]||{},who=m[k]=m[k]||[],mine=who.includes(S.me);
+  if(mine)m[k]=who.filter(u=>u!==S.me);else who.push(S.me);
+  rerenderPhotos(rid);
+  let res;try{res=mine?await sb.from("photo_reactions").delete().eq("photo_id",p.id).eq("user_id",S.me).eq("emoji",k):await sb.from("photo_reactions").insert({photo_id:p.id,user_id:S.me,emoji:k})}catch(x){res={error:x}}
+  S.reactBusy.delete(key);
+  if(res&&res.error&&!(res.error.code==="23505")){
+    const w=m[k]||[];m[k]=mine?(w.includes(S.me)?w:w.concat(S.me)):w.filter(u=>u!==S.me);
+    rerenderPhotos(rid);toast("Could not save your reaction.");
+  }
+}
+function rerenderPhotos(rid){if(S.overlay==="detail"&&S.detail===rid)renderDetail();if(LB)renderLightbox()}
+/* Lightbox: tap a photo to see it big. Close with the x, a tap outside, Escape or the back button; swipe or arrows for the next photo. */
+let LB=null;
+function openLightbox(rid,pid){
+  LB={rid,pid};let el=document.getElementById("lightbox");
+  if(!el){el=h("div",{id:"lightbox",class:"lightbox",role:"dialog","aria-modal":"true","aria-label":"Photo"});document.body.append(el)}
+  el.hidden=false;renderLightbox();
+  try{history.pushState({lb:1},"")}catch(x){}
+  const x=el.querySelector(".lb-close");if(x)x.focus();
+}
+function closeLightbox(fromPop){
+  if(!LB)return;LB=null;const el=document.getElementById("lightbox");if(el){el.hidden=true;el.replaceChildren()}
+  if(!fromPop&&history.state&&history.state.lb)try{history.back()}catch(x){}
+}
+window.addEventListener("popstate",()=>{if(LB)closeLightbox(true)});
+function lbStep(d){const list=(S.photos[LB.rid]||[]),i=list.findIndex(x=>x.id===LB.pid);if(list.length<2)return;LB.pid=list[(i+d+list.length)%list.length].id;renderLightbox()}
+function renderLightbox(){
+  const el=document.getElementById("lightbox");if(!el||!LB)return;
+  const list=S.photos[LB.rid]||[],i=list.findIndex(x=>x.id===LB.pid),p=list[i],r=S.byId[LB.rid];
+  if(!p){closeLightbox();return}
+  const many=list.length>1;let sx=null,sy=null;
+  const fig=h("figure",{class:"lb-fig",onclick:e=>e.stopPropagation(),
+      ontouchstart:e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},
+      ontouchend:e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;if(many&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)lbStep(dx<0?1:-1)}},
+    h("img",{src:p.url,alt:"Photo of "+((r&&r.title)||"the dish")+" by "+nameOf(p.user)}),
+    h("figcaption",{class:"lb-cap"},
+      h("div",{class:"lb-who"},h("b",{text:nameOf(p.user)}),h("span",{text:p.at?new Date(p.at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):""}),many?h("span",{class:"lb-count",text:(i+1)+" of "+list.length}):null),
+      reactBar(LB.rid,p,true)));
+  el.onclick=()=>closeLightbox();
+  el.replaceChildren(...[
+    h("button",{type:"button",class:"lb-close","aria-label":"Close photo",onclick:e=>{e.stopPropagation();closeLightbox()}},ico("x")),
+    many&&h("button",{type:"button",class:"lb-nav prev","aria-label":"Previous photo",onclick:e=>{e.stopPropagation();lbStep(-1)}},ico("chevron-left")),
+    fig,
+    many&&h("button",{type:"button",class:"lb-nav next","aria-label":"Next photo",onclick:e=>{e.stopPropagation();lbStep(1)}},ico("chevron-right"))].filter(Boolean));
 }
 async function addRecipePhoto(r,input){
   const f=input.files&&input.files[0];input.value="";if(!f||S.photoBusy)return;
@@ -1222,7 +1290,7 @@ async function start(session){
 
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{closeOverlay();showTab(b.dataset.tab)}));
 document.getElementById("overlay").addEventListener("click",e=>{if(e.target.id==="overlay"&&S.overlay==="detail")closeOverlay()});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(M){closeMenu(true);return}if(S.overlay)closeOverlay()});
+document.addEventListener("keydown",e=>{if(LB){if(e.key==="Escape"){e.preventDefault();closeLightbox();return}if(e.key==="ArrowLeft"){lbStep(-1);return}if(e.key==="ArrowRight"){lbStep(1);return}}if(e.key!=="Escape")return;if(M){closeMenu(true);return}if(S.overlay)closeOverlay()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.me&&!S.overlay)loadAll()});
 S.hideDone=lsGet("mp-hide-done")==="1";
 S.skipHave=lsGet("mp-skip-have")==="1";
