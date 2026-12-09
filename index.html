@@ -627,10 +627,16 @@ function priceFor(name){
 /* Other stores' products for the same generic item (they borrow the Walmart entry's unit conversions). */
 function otherEntries(E){if(!E)return[];if(!PIDX)priceEntry("x");return FLIDX.get(E.generic)||[]}
 /* This week's store ad items (Food Lion, Lowes Foods) that match an item. */
+/* One item's price in an ad: "2/ $3" is $1.50; BOGO and unpriced deals have none. */
+function dealPrice(d){
+  const m=/(\d+)\s*\/\s*\$\s*(\d+(?:\.\d+)?)/.exec(d.price_text||"");if(m&&+m[1]>0)return +m[2]/+m[1];
+  return d.price!=null&&isFinite(Number(d.price))&&Number(d.price)>0?Number(d.price):null;
+}
 function dealsFor(name){
   if(!S.deals||!S.deals.length)return[];
-  if(!DIDX){DIDX=new Map();for(const d of S.deals){const E=priceEntry(d.name);if(!E)continue;const a=DIDX.get(E.generic)||[];a.push(d);DIDX.set(E.generic,a)}}
-  const E=priceEntry(name);return E?DIDX.get(E.generic)||[]:[];
+  const gk=E=>E.generic||E.names[0];
+  if(!DIDX){DIDX=new Map();for(const d of S.deals){const E=priceEntry(d.name);if(!E)continue;const a=DIDX.get(gk(E))||[];a.push(d);DIDX.set(gk(E),a)}}
+  const E=priceEntry(name);return E?DIDX.get(gk(E))||[]:[];
 }
 const money=v=>"$"+(Math.round(v*100)/100).toFixed(2);
 const amountText=(q,u)=>fmtQty(q)+(cu(u)?" "+unitLabel(u,q):"");
@@ -755,8 +761,8 @@ function storeLine(e,c){
   const tag=st&&h("span",{class:"store-tag "+st,text:STORE_NAME[st]});
   let extra=null;
   if(st&&st!=="walmart"&&P&&P.reg>P.p+0.004)extra=[h("span",{class:"sale-tag",text:"Sale"}),h("span",{class:"nw",text:`was ${money(P.reg)}`})];
-  else if(!e.done){const d=dealsFor(e.name).find(d=>c==null||d.price==null||Number(d.price)<=k.pr.p+0.004);
-    if(d){const txt=d.price_text||(d.price!=null?money(Number(d.price)):"");extra=[h("span",{class:"sale-tag",title:`In this week's ${STORE_NAME[d.store]||"store"} ad`,text:"Ad"}),h("span",{class:"nw",text:`${STORE_NAME[d.store]||""} ${txt}`.trim()}),` ${String(d.name).replace(/^(food lion|lowes foods)\s+/i,"")}`]}}
+  else if(!e.done){const d=c!=null&&dealsFor(e.name).find(d=>{const v=dealPrice(d);return v!=null&&v<k.pr.p-0.005&&v>k.pr.p*0.25});
+    if(d){const txt=/\$/.test(d.price_text||"")?d.price_text:money(dealPrice(d));extra=[h("span",{class:"sale-tag",title:`In this week's ${STORE_NAME[d.store]||"store"} ad`,text:"Ad"}),h("span",{class:"nw",text:`${STORE_NAME[d.store]||""} ${txt}`.trim()}),` ${String(d.name).replace(/^(food lion|lowes foods)\s+/i,"")}`]}}
   if(!tag&&!extra)return null;
   return h("span",{class:"deal-line"},tag,extra);
 }
