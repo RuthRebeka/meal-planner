@@ -940,3 +940,4 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .row-edit .re-qty select.price-unit{width:4.8em}
 .row-edit .re-qty input.qty-in{flex:0 0 4em;width:4em;text-align:center}
 .shop-item .row-price{margin-right:6px}
+.row-edit select.cat-in{width:100%;min-height:var(--tap)}

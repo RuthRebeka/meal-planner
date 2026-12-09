@@ -564,7 +564,16 @@ async function addCheckedToPantry(){
       gone.length?sb.from("extra_items").delete().in("id",gone):{error:null}]));
   if(ok)toast(`Moved ${rows.length} item${rows.length===1?"":"s"} to your pantry.`);
 }
+/* Store section for a typed item: the catalog's aisle, else the section a recipe uses for it, else Other. */
+function guessSection(name){
+  const n=splitExtra(name).name,E=priceEntry(n);
+  if(E&&SECTIONS.includes(E.category))return E.category;
+  const k=pantryKey(n);
+  for(const r of S.recipes||[])for(const i of r.ingredients||[])if(SECTIONS.includes(i.section)&&i.section!=="Other"&&pantryKey(i.name)===k)return i.section;
+  return "Other";
+}
 async function addExtra(name,section){
+  section=section||guessSection(name);
   name=name.trim();if(!name)return false;
   return mutate(null,()=>sb.from("extra_items").insert({user_id:S.planUid,name:name.slice(0,120),section,week_start:curWs()}));
 }
@@ -816,8 +825,6 @@ function buildViews(){
     V.panHint=h("p",{class:"pan-hint",hidden:true}),
     V.list);
   V.extraName=h("input",{class:"field",id:"extra-name",placeholder:"Add your own item, like paper towels","aria-label":"Add your own item"});
-  V.extraSec=h("select",{class:"field","aria-label":"Store section"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));
-  V.extraSec.value="Other";
   V.pantry=h("input",{type:"checkbox",id:"pantry",onchange:e=>{S.skipHave=e.target.checked;lsSet("mp-skip-have",S.skipHave?"1":"0");renderShop();renderNav()}});
   V.hideDone=h("input",{type:"checkbox",id:"hide-done",onchange:e=>{S.hideDone=e.target.checked;lsSet("mp-hide-done",S.hideDone?"1":"0");renderShop()}});
   V.progressFill=h("span",{class:"progress-fill"});
@@ -845,8 +852,8 @@ function buildViews(){
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
       h("label",{class:"toggle",for:"hide-done"},V.hideDone,"Hide completed")),
-    h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addExtra(V.extraName.value,V.extraSec.value))V.extraName.value=""}},
-      V.extraName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.extraSec),
+    h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addExtra(V.extraName.value))V.extraName.value=""}},
+      V.extraName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add")),
     V.shopBody);
   V.landing=h("section",{},h("div",{class:"landing"},
     h("div",{class:"landing-art"},illo("tomato"),illo("bowl"),illo("sprig")),
@@ -1274,12 +1281,12 @@ function toggleCat(k){
 }
 /* Change a list item's amount or name. Hand-added items are edited in place; a recipe item
    becomes a hand-added copy (and the recipe row is hidden for this week). */
-async function changeRow(e,q,u,name){
+async function changeRow(e,q,u,name,section){
   name=String(name||"").trim().slice(0,110);if(!name){toast("Type a name.");return}
-  const full=(q!=null&&q>0?amountText(q,u)+" ":"")+name;S.rowEdit=null;
-  if(e.extra){await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.name=full},()=>sb.from("extra_items").update({name:full}).eq("id",e.id));return}
+  const full=(q!=null&&q>0?amountText(q,u)+" ":"")+name;S.rowEdit=null;section=SECTIONS.includes(section)?section:e.section;
+  if(e.extra){await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x){x.name=full;x.section=section}},()=>sb.from("extra_items").update({name:full,section}).eq("id",e.id));return}
   await mutate(null,async()=>{
-    const a=await sb.from("extra_items").insert({user_id:S.planUid,name:full,section:e.section,checked:!!e.done,week_start:curWs()});if(bad(a))return a;
+    const a=await sb.from("extra_items").insert({user_id:S.planUid,name:full,section,checked:!!e.done,week_start:curWs()});if(bad(a))return a;
     return sb.from("checked_items").upsert({user_id:S.planUid,week_start:curWs(),item_key:hideKey(e.key)})});
 }
 async function removeRow(e){
@@ -1306,10 +1313,11 @@ function rowEditor(e,q){
     const t=num.value.trim(),v=t?Math.ceil(Number(t)):q;if(!(v>=1)){toast("Type how many to buy, like 2");return}
     const pChanged=pin.value.trim()!==p0||size.value.trim()!==s0||psel.value!==pcur;
     if(pChanged&&pin.value.trim())await savePrice(nm,pin.value,size.value,psel.value);
-    const qChanged=v!==q;
-    if(qChanged)await changeRow(e,v,"",nm);
-    else if(nm!==e.name)await changeRow(e,e.hasQty?(e.need>0?e.need:e.qty):null,e.unit,nm);else close();
+    const qChanged=v!==q,sec=cat.value;
+    if(qChanged)await changeRow(e,v,"",nm,sec);
+    else if(nm!==e.name||sec!==e.section)await changeRow(e,e.hasQty?(e.need>0?e.need:e.qty):null,e.unit,nm,sec);else close();
   };
+  const cat=h("select",{class:"field cat-in","aria-label":"Category"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));cat.value=e.section;
   const pickBox=h("div");let picking=false;
   const pickBtn=h("button",{type:"button",class:"btn small pick-toggle",onclick:()=>{picking=!picking;pickBtn.replaceChildren(ico(picking?"x":"search"),picking?"Close store list":"Choose a store item");
     pickBox.replaceChildren(...(picking?[productPicker(e)]:[]));const i=pickBox.querySelector("input");if(i)i.focus()}},ico("search"),"Choose a store item");
@@ -1318,6 +1326,7 @@ function rowEditor(e,q){
     h("div",{class:"re-line"},
       h("label",{class:"re-name"},lab("Name"),name),
       h("div",{class:"re-qty"},lab("Qty"),h("div",{class:"pe-row"},num))),
+    lab("Category"),h("div",{class:"pe-row"},cat),
     !e.covered&&[lab("Price of one package"),
       h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),pin,h("span",{class:"pe-per",text:"for"}),size,psel),
       h("div",{class:"pe-row"},h("span",{class:"pe-note",text:note}),pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},"Use best match")),
