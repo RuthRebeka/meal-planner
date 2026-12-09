@@ -927,3 +927,4 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .row-edit .re-label:first-child{margin-top:0}
 .row-edit .pe-actions{margin-top:.6rem}
 .shop-item span.qty-btn,.shop-item span.row-price{pointer-events:none}
+@media (max-width:400px){.shop-item .item.row3{gap:5px;padding-right:2px}.shop-item .row-price{min-width:52px;padding:2px 5px}.shop-item span.qty-btn{padding:3px 6px}}

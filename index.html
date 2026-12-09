@@ -1389,6 +1389,7 @@ function renderShop(){
         h("span",{class:"qty qty-btn"+(qty?"":" empty"),"aria-hidden":"true"},qty?qty:h("span",{},ico("plus"),"Qty")),
         e.covered?null:h("span",{class:"price-btn row-price"+(c==null?" empty":""),"aria-hidden":"true"},
           c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:`${e.cost.packs>1?e.cost.packs+" × ":""}${sizeText(e.cost.pr)}`})]:h("span",{},ico("plus"),"Price"))),
+      h("button",{type:"button",class:"x","aria-label":`Remove ${e.name} from the list`,onclick:()=>removeRow(e)},ico("x")),
       ed&&rowEditor(e,part?e.need:e.qty));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
