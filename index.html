@@ -1120,8 +1120,6 @@ function mealRow(p,r){
     h("div",{class:"meal-text"},
       h("button",{type:"button",class:"meal-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       r.sides&&h("div",{class:"meal-sides",text:"With "+r.sides}),
-      r.servings&&h("button",{type:"button",class:"meal-serv"+(p.serv?" changed":""),"aria-label":`${planServ(r.id)} servings. Change servings for ${r.title}`,onclick:()=>openDetail(r.id,true)},
-        ico("users"),h("span",{text:`${planServ(r.id)} serving${planServ(r.id)===1?"":"s"}`})),
       stars(a.mine,n=>rate(r.id,n),{sm:true})),
     h("button",{type:"button",class:"icon-btn","aria-label":`Options for ${r.title}`,"aria-haspopup":"menu",
       onclick:e=>openMenu(e.currentTarget,[
