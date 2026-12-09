@@ -634,9 +634,13 @@ const money=v=>"$"+(Math.round(v*100)/100).toFixed(2);
 const amountText=(q,u)=>fmtQty(q)+(cu(u)?" "+unitLabel(u,q):"");
 const sizeText=pr=>pr.s===1&&!pr.u?"each":amountText(pr.s,pr.u);
 /* Whole packages needed for an amount (1 when the amount is missing or the units don't convert). */
+const PACK_UNITS=new Set(["pack","package","packet","box","bag","can","jar","bottle","carton","roll"]);
 function packCost(pr,q,u){
   let packs=1,rough=q==null;
-  if(q!=null){const n=convertQty(q,u,pr.u,pr.E);if(n==null)rough=true;else packs=Math.max(1,Math.ceil(n/pr.s-1e-6))}
+  if(q!=null){const n=convertQty(q,u,pr.u,pr.E);
+    /* "2 packs" or a plain "3" that can't be converted means that many whole packages. */
+    if(n==null&&(PACK_UNITS.has(cu(u))||!cu(u)))packs=Math.max(1,Math.ceil(q-1e-6));
+    else if(n==null)rough=true;else packs=Math.max(1,Math.ceil(n/pr.s-1e-6))}
   return{cost:packs*pr.p,packs,pr,rough};
 }
 /* Cheapest store (Walmart, Food Lion, Lowes Foods) for the amount needed, unless the household set its own price. */
@@ -1272,7 +1276,7 @@ function qtyEditor(e,q){
   const has=e.hasQty&&q>0,cur=cu(e.unit);
   const units=[...AMOUNT_UNITS];if(!units.includes(cur))units.push(cur);
   const save=()=>{const t=num.value.trim(),v=t?parseQty(t.replace(",",".")):null;if(t&&!(v>0)){toast("Type an amount like 2 or 1/2");return}changeRow(e,v,sel.value,e.name)};
-  const num=h("input",{class:"field price-in",type:"text",inputmode:"decimal",value:has?fmtQty(q):"",maxlength:"8",placeholder:"0","aria-label":`Amount of ${e.name}`,autocomplete:"off",
+  const num=h("input",{class:"field price-in",type:"text",inputmode:"decimal",value:has?fmtQty(q):"",maxlength:"8",placeholder:"0","aria-label":`Quantity of ${e.name}`,autocomplete:"off",
     onkeydown:ev=>{if(ev.key==="Escape"){S.rowEdit=null;renderShop()}}});
   const sel=unitSelect(units,cur,`Unit for ${e.name}`,num);
   return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();save()}},
@@ -1340,8 +1344,8 @@ function renderShop(){
             !e.done&&part&&h("span",{class:"have-tag",text:`have ${amountText(e.have,e.unit)}`})),
           h("span",{class:"from"},e.extra?"Added by hand":e.from.join(", ")),
           !e.covered&&storeLine(e,c)),
-        h("button",{type:"button",class:"qty qty-btn"+(qty?"":" empty")+(ed==="qty"?" open":""),"aria-expanded":ed==="qty"?"true":"false","aria-label":qty?`Amount: ${qty}. Tap to change`:`Add an amount for ${e.name}`,onclick:()=>open("qty")},
-          qty?qty:h("span",{},ico("plus"),"Amt")),
+        h("button",{type:"button",class:"qty qty-btn"+(qty?"":" empty")+(ed==="qty"?" open":""),"aria-expanded":ed==="qty"?"true":"false","aria-label":qty?`Quantity: ${qty}. Tap to change`:`Add a quantity for ${e.name}`,onclick:()=>open("qty")},
+          qty?qty:h("span",{},ico("plus"),"Qty")),
         e.covered?null:h("button",{type:"button",class:"price-btn row-price"+(c==null?" empty":"")+(ed==="price"?" open":""),"aria-expanded":ed==="price"?"true":"false",
             "aria-label":c!=null?`Price: ${money(c)} for ${e.cost.packs} × ${sizeText(e.cost.pr)}. Tap to change`:`Add a price for ${e.name}`,onclick:()=>open("price")},
           c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:`${e.cost.packs>1?e.cost.packs+" × ":""}${sizeText(e.cost.pr)}`})]:h("span",{},ico("plus"),"Price"))),
