@@ -862,3 +862,8 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .sortbar select{min-height:44px}
 .pan-hint{margin:-4px 0 12px;font-size:var(--fs-sm);color:var(--muted)}
 .pan-count{display:inline-block;align-self:center;margin:2px auto 4px;padding:2px 10px;border-radius:var(--r-sm);background:var(--sage);color:var(--olive);font-size:.78rem;font-weight:600;line-height:1.5}
+
+/* Recipes: "Cheapest to make" sort (Dec 9) */
+.recipe-cost{display:flex;flex-direction:column;align-items:center;gap:1px;margin:2px auto 4px;text-align:center;line-height:1.3}
+.recipe-cost .rc-total{display:inline-block;padding:2px 10px;border-radius:var(--r-sm);background:#f6e7b8;color:#6b4a12;font-size:.8rem;font-weight:700}
+.recipe-cost .rc-miss{font-size:.72rem;color:var(--muted)}

@@ -770,7 +770,7 @@ function showTab(t){
 }
 const canEdit=r=>!!S.me&&(S.isAdmin||r.author===S.me);
 
-function recipeCard(r,match){
+function recipeCard(r,match,cost){
   const a=ratingsFor(r.id),on=inPlan(r.id),t=timeText(r);
   return h("li",{class:"rcard"},
     h("div",{class:"rcard-art"},
@@ -783,6 +783,9 @@ function recipeCard(r,match){
       h("button",{type:"button",class:"rcard-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       stars(a.mine,n=>rate(r.id,n),{sm:true}),
       match&&h("div",{class:"pan-count",text:`${match.have} of ${match.total} in pantry`}),
+      cost&&h("div",{class:"recipe-cost",title:"Whole packages of what isn't in your pantry"},
+        h("span",{class:"rc-total",text:cost.total>0||!cost.missing?(cost.total>0?`${money(cost.total)} to buy`:"Have it all"):"No prices yet"}),
+        cost.missing>0&&h("span",{class:"rc-miss",text:`+ ${cost.missing} item${cost.missing===1?"":"s"} not priced`})),
       (t||r.sample)&&h("div",{class:"rcard-meta"},
         t&&h("span",{class:"time"},ico("clock"),t),
         r.sample&&h("span",{class:"chip sample",text:"Sample"}))));
@@ -1096,7 +1099,7 @@ function renderPick(){
 
 function syncSortOptions(){
   const others=allRaters().filter(i=>i!==S.me);
-  const opts=[["mine","My rating"],["avg","Average rating"],...others.map(i=>["u:"+i,nameOf(i)+"'s rating"]),["title","A to Z"],["new","Newest"]];
+  const opts=[["mine","My rating"],["avg","Average rating"],...others.map(i=>["u:"+i,nameOf(i)+"'s rating"]),["cheap","Cheapest to make"],["title","A to Z"],["new","Newest"]];
   const sig=JSON.stringify(opts);
   if(V.sort.dataset.sig!==sig){V.sort.dataset.sig=sig;V.sort.replaceChildren(...opts.map(([v,l])=>h("option",{value:v,text:l})))}
   if(!opts.some(o=>o[0]===S.sort))S.sort="mine";
@@ -1120,6 +1123,22 @@ function pantryMatch(r,keys){
   }
   return{have,total:seen.size};
 }
+/* Cost to make a recipe as written: whole packages of each ingredient not already covered by the pantry
+   (same prices and pantry amounts as the Shopping estimate). */
+function recipeCost(r){
+  let total=0,missing=0;const seen=new Set();
+  for(const i of r.ingredients||[]){
+    if(!i||!i.name)continue;
+    const unit=normUnit(i.unit),q=typeof i.qty==="number"?i.qty:null,k=pantryKey(i.name)+"|"+unit;
+    if(seen.has(k))continue;seen.add(k);
+    const hv=pantryHave(i.name,unit);let need=q;
+    if(hv){if(hv.all||q==null)continue;need=q-hv.q;if(need<1e-6)continue}
+    const c=costOf(i.name,need,unit);
+    if(!c||c.cost==null){if(!PAN_SKIP.has(pantryKey(i.name)))missing++;continue}
+    total+=c.cost;
+  }
+  return{total,missing};
+}
 function renderRecipes(){
   syncSortOptions();
   const panKeys=new Set(S.pantry.map(p=>pantryKey(p.name)).filter(Boolean));
@@ -1131,8 +1150,10 @@ function renderRecipes(){
   let rs=S.recipes.filter(r=>(!S.tag||(r.tags||[]).includes(S.tag))&&(!q||r.title.toLowerCase().includes(q)||(r.tags||[]).some(t=>t.includes(q))||(r.ingredients||[]).some(i=>String(i.name).toLowerCase().includes(q))));
   if(S.panMatch)rs=rs.filter(r=>pm.get(r.id).have>0);
   V.panHint.hidden=!S.panMatch;
-  V.panHint.textContent=!S.panMatch?"":!S.pantry.length?"Your pantry is empty. Add items on the Pantry tab to see matches.":`${rs.length} recipe${rs.length===1?" uses":"s use"} something from your pantry. Best matches first.`;
-  if(S.panMatch)rs.sort((a,b)=>{const x=pm.get(a.id),y=pm.get(b.id);return(y.have-x.have)||(y.have/y.total-x.have/x.total)||a.title.localeCompare(b.title)});
+  V.panHint.textContent=!S.panMatch?"":!S.pantry.length?"Your pantry is empty. Add items on the Pantry tab to see matches.":`${rs.length} recipe${rs.length===1?" uses":"s use"} something from your pantry. ${S.sort==="cheap"?"Cheapest first.":"Best matches first."}`;
+  const cm=S.sort==="cheap"?new Map(rs.map(r=>[r.id,recipeCost(r)])):null;
+  if(cm)rs.sort((a,b)=>{const x=cm.get(a.id),y=cm.get(b.id);return(x.total-y.total)||(x.missing-y.missing)||a.title.localeCompare(b.title)});
+  else if(S.panMatch)rs.sort((a,b)=>{const x=pm.get(a.id),y=pm.get(b.id);return(y.have-x.have)||(y.have/y.total-x.have/x.total)||a.title.localeCompare(b.title)});
   else if(S.sort==="title")rs.sort((a,b)=>a.title.localeCompare(b.title));
   else if(S.sort==="new")rs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   else rs.sort((a,b)=>(sortVal(b)-sortVal(a))||(ratingsFor(b.id).avg-ratingsFor(a.id).avg)||a.title.localeCompare(b.title));
@@ -1143,7 +1164,7 @@ function renderRecipes(){
       !S.recipes.length&&S.ready&&btn("primary","plus","Add recipe",{onclick:()=>openForm(null)})));
     return;
   }
-  rs.forEach(r=>V.list.append(recipeCard(r,S.panMatch?pm.get(r.id):null)));
+  rs.forEach(r=>V.list.append(recipeCard(r,S.panMatch?pm.get(r.id):null,cm&&cm.get(r.id))));
 }
 
 function togglePanCat(k){
