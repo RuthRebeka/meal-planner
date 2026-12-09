@@ -922,3 +922,8 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .cs-part.walmart .cs-dot{background:#C0392B}
 .cs-part.foodlion .cs-dot{background:#2E6DB4}
 .cs-part.lowesfoods .cs-dot{background:#3A8A3E}
+/* One edit menu per shopping item (Dec 9) */
+.row-edit .re-label{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:.45rem 0 -.1rem}
+.row-edit .re-label:first-child{margin-top:0}
+.row-edit .pe-actions{margin-top:.6rem}
+.shop-item span.qty-btn,.shop-item span.row-price{pointer-events:none}
