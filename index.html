@@ -613,7 +613,7 @@ function pantryTag(i,k){
   const unit=normUnit(i.unit),q=typeof i.qty==="number"?i.qty*k:null,hv=pantryHave(i.name,unit);
   if(hv&&(hv.all||q==null||hv.q>=q-1e-6))return h("span",{class:"pantry-tag have",text:"in pantry"});
   if(hv&&hv.q>0)return h("span",{class:"pantry-tag some",text:"some in pantry"});
-  return i.staple?h("span",{class:"pantry-tag staple",text:"staple"}):null;
+  return null;
 }
 function pantryHave(name,unit){
   const k=pantryKey(name);if(!k)return null;
