@@ -888,3 +888,5 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .cs-part.foodlion .cs-dot{background:var(--terra)}
 .cs-part.mine .cs-dot{background:var(--honey)}
 .deal-line .nw{white-space:nowrap}
+.store-tag.lowesfoods{background:color-mix(in srgb,var(--olive) 22%,var(--card));color:#3F4F1E}
+.cs-part.lowesfoods .cs-dot{background:var(--olive)}
