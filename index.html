@@ -1225,6 +1225,36 @@ function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;renderAll
 /* ---------- overlay: detail ---------- */
 function openOverlay(kind){S.overlay=kind;document.getElementById("overlay").hidden=false;document.body.style.overflow="hidden"}
 function closeOverlay(){S.overlay=null;S.detail=null;F=null;document.getElementById("overlay").hidden=true;document.body.style.overflow=""}
+/* Cooking a recipe uses its ingredients: subtract the (scaled) amounts from pantry items that have an amount.
+   Items that run out leave the pantry. Pantry items with no amount, and ingredients with no amount, are left alone. */
+function pantryUse(r,k){
+  const out=new Map();
+  for(const i of r.ingredients||[]){
+    if(!i||!i.name||typeof i.qty!=="number")continue;
+    const key=pantryKey(i.name),p=key&&S.pantry.find(x=>pantryKey(x.name)===key);if(!p)continue;
+    const o=out.get(p.id)||{p,a:parseAmount(p.qty)};if(!o.a)continue;
+    const n=convertQty(i.qty*k,i.unit,o.a.u,priceEntry(i.name));if(n==null)continue;
+    o.left=(o.left!=null?o.left:o.a.q)-n;out.set(p.id,o);
+  }
+  return[...out.values()].filter(o=>o.left!=null);
+}
+let useArm=0;
+async function usePantry(r,k){
+  const ch=pantryUse(r,k);if(!ch.length)return;
+  if(Date.now()-useArm>4000){useArm=Date.now();renderDetail();return}
+  useArm=0;
+  const gone=ch.filter(o=>o.left<=1e-3),upd=ch.filter(o=>o.left>1e-3).map(o=>({id:o.p.id,qty:amountText(Math.round(o.left*100)/100,o.a.u)}));
+  const ok=await mutate(()=>{S.pantry=S.pantry.filter(x=>!gone.some(o=>o.p.id===x.id));upd.forEach(u=>{const p=S.pantry.find(x=>x.id===u.id);if(p)p.qty=u.qty})},
+    ()=>Promise.all([gone.length?sb.from("pantry_items").delete().in("id",gone.map(o=>o.p.id)):{error:null},...upd.map(u=>sb.from("pantry_items").update({qty:u.qty.slice(0,40)}).eq("id",u.id))]));
+  if(ok)toast(`Took ${ch.length} ingredient${ch.length===1?"":"s"} from your pantry`+(gone.length?`, ${gone.length} used up.`:"."));
+  renderDetail();
+}
+function useBox(r,k){
+  const ch=pantryUse(r,k);if(!ch.length)return null;const armed=Date.now()-useArm<4000;
+  return h("div",{class:"use-pantry"},
+    btn(armed?"primary":"","package",armed?`Tap again to take ${ch.length} from pantry`:"Cooked it? Take from pantry",{onclick:()=>usePantry(r,k)}),
+    h("p",{class:"hint",text:"Uses "+ch.map(o=>`${o.p.name} (${o.left<=1e-3?"used up":amountText(Math.round(o.left*100)/100,o.a.u)+" left"})`).join(", ")}));
+}
 function openDetail(id){S.detail=id;S.servings=null;openOverlay("detail");renderDetail();document.getElementById("sheet").scrollTop=0}
 let delArm=0;
 function renderDetail(){
@@ -1259,6 +1289,7 @@ function renderDetail(){
       ingArt(i.name,i.section),
       h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
       h("span",{class:"ing-name"},i.name,i.staple&&h("span",{class:"pantry-tag",text:"pantry"}))))):h("p",{class:"hint",text:"No ingredients saved."}),
+    ings.length&&S.me&&useBox(r,k),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
     photoSection(r),

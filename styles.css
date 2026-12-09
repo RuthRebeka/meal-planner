@@ -836,3 +836,6 @@ select.field.price-unit{flex:1 1 7em;width:auto;min-width:6em;max-width:11em}
 }
 input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .from .packs{color:var(--muted)}
+.use-pantry{margin:12px 0 4px}
+.use-pantry .btn{width:100%}
+.use-pantry .hint{margin:6px 2px 0;font-size:.84rem}
