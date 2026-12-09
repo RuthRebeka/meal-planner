@@ -768,14 +768,13 @@ function storeSplit(by){
 }
 function renderCost(rows){
   const c=V.cost;c.replaceChildren();c.hidden=!rows.length;if(!rows.length)return;
-  const est=estimate(rows),on=!!S.priceMode;
-  const toggle=h("button",{type:"button",class:"btn small cost-toggle"+(on?" primary":""),"aria-pressed":on?"true":"false",onclick:()=>{S.priceMode=!on;S.priceEdit=null;renderShop()}},
-    on?ico("check"):ico("pencil"),on?"Done":"Edit prices");
+  const est=estimate(rows);
   c.append(h("div",{class:"cost-main"},
     h("div",{class:"cost-label",text:"Estimated cost"}),
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
     storeSplit(est.by),
-    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at the cheapest store unless you set a price."})),toggle);
+    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at the cheapest store unless you set a price."}),
+    h("div",{class:"cost-miss",text:"Tap a price, amount or name to change it."})));
 }
 
 /* ---------- views ---------- */
@@ -1254,6 +1253,43 @@ function toggleCat(k){
   if(S.collapsed.has(k))S.collapsed.delete(k);else S.collapsed.add(k);
   lsSet("mp-collapsed",JSON.stringify([...S.collapsed]));renderShop();
 }
+/* Change a list item's amount or name. Hand-added items are edited in place; a recipe item
+   becomes a hand-added copy (and the recipe row is hidden for this week). */
+async function changeRow(e,q,u,name){
+  name=String(name||"").trim().slice(0,110);if(!name){toast("Type a name.");return}
+  const full=(q!=null&&q>0?amountText(q,u)+" ":"")+name;S.rowEdit=null;
+  if(e.extra){await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.name=full},()=>sb.from("extra_items").update({name:full}).eq("id",e.id));return}
+  await mutate(null,async()=>{
+    const a=await sb.from("extra_items").insert({user_id:S.planUid,name:full,section:e.section,checked:!!e.done});if(bad(a))return a;
+    return sb.from("checked_items").upsert({user_id:S.planUid,week_start:curWs(),item_key:hideKey(e.key)})});
+}
+async function removeRow(e){
+  S.rowEdit=null;
+  if(e.extra)return mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id));
+  return hideItem(e);
+}
+function qtyEditor(e,q){
+  const has=e.hasQty&&q>0,cur=cu(e.unit);
+  const units=[...AMOUNT_UNITS];if(!units.includes(cur))units.push(cur);
+  const save=()=>{const t=num.value.trim(),v=t?parseQty(t.replace(",",".")):null;if(t&&!(v>0)){toast("Type an amount like 2 or 1/2");return}changeRow(e,v,sel.value,e.name)};
+  const num=h("input",{class:"field price-in",type:"text",inputmode:"decimal",value:has?fmtQty(q):"",maxlength:"8",placeholder:"0","aria-label":`Amount of ${e.name}`,autocomplete:"off",
+    onkeydown:ev=>{if(ev.key==="Escape"){S.rowEdit=null;renderShop()}}});
+  const sel=unitSelect(units,cur,`Unit for ${e.name}`,num);
+  return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();save()}},
+    h("div",{class:"pe-row"},num,sel),
+    h("div",{class:"pe-row pe-actions"},h("span",{class:"pe-note",text:e.extra?"Leave it blank for no amount.":"This item will keep your amount for this week."}),
+      h("button",{type:"submit",class:"btn small primary"},"Save")));
+}
+function nameEditor(e){
+  const inp=h("input",{class:"field name-in",type:"text",value:e.name,maxlength:"110","aria-label":`New name for ${e.name}`,autocomplete:"off",
+    onkeydown:ev=>{if(ev.key==="Escape"){S.rowEdit=null;renderShop()}}});
+  const part=!e.covered&&e.have>0,q=e.hasQty?(part?e.need:e.qty):null;
+  return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();if(inp.value.trim()===e.name){S.rowEdit=null;renderShop();return}changeRow(e,q,e.unit,inp.value)}},
+    h("div",{class:"pe-row"},inp),
+    h("div",{class:"pe-row pe-actions"},
+      h("button",{type:"button",class:"btn small",onclick:()=>removeRow(e)},ico("x"),"Remove from list"),
+      h("button",{type:"submit",class:"btn small primary"},"Save")));
+}
 function renderShop(){
   V.shopWeek.replaceChildren(weekNav());
   V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;
@@ -1262,7 +1298,7 @@ function renderShop(){
   const extras=S.extras.map(x=>{const sx=splitExtra(x.name);return{extra:true,id:x.id,name:sx.name,section:SECTIONS.includes(x.section)?x.section:"Other",checked:!!x.checked,done:!!x.checked,from:[],hasQty:sx.q!=null,unit:sx.u,qty:sx.q||0,need:sx.q==null?1:sx.q}});
   const rows=[...list,...extras];
   rows.forEach(e=>{e.cost=e.covered?null:costOf(e.name,e.hasQty?e.need:null,e.unit)});
-  renderCost(rows);V.shop.classList.toggle("price-mode",!!S.priceMode&&rows.length>0);
+  renderCost(rows);
   const total=rows.length,doneN=rows.filter(e=>e.done).length,left=total-doneN;
   const pct=total?Math.round(doneN/total*100):0;
   document.getElementById("shop-sub").textContent=total?(left?`${left} item${left===1?"":"s"} left`:"Everything is checked off"):"";
@@ -1288,21 +1324,28 @@ function renderShop(){
   }
   const row=e=>{
     const part=!e.covered&&e.have>0;
-    const qty=[e.hasQty?fmtQty(part?e.need:e.qty):"",e.unit].filter(Boolean).join(" ");
-    const c=e.cost&&e.cost.cost!=null?e.cost.cost:null,open=S.priceMode&&S.priceEdit===priceKey(e.name);
+    const qty=[e.hasQty?fmtQty(part?e.need:e.qty):"",e.hasQty&&cu(e.unit)?unitLabel(e.unit,part?e.need:e.qty):e.unit].filter(Boolean).join(" ");
+    const c=e.cost&&e.cost.cost!=null?e.cost.cost:null,pk=priceKey(e.name);
     const pid=(e.extra?"x"+e.id:"i"+ck(e.key)),age=S.pop&&S.pop.id===pid?Date.now()-S.pop.at:1e9;
-    return h("li",{class:"shop-item"+(e.done?" checked":"")+(open?" editing":"")+(age<700?" pop":""),style:age<700?`--pop-delay:-${age}ms`:null},
-      h("button",{type:"button",class:"item","aria-pressed":e.done?"true":"false","aria-label":e.extra?e.name:itemText(e),onclick:()=>toggleItem(e)},
-        h("span",{class:"box","aria-hidden":"true"},ico("check")),
+    const ed=S.rowEdit&&S.rowEdit.id===pid?S.rowEdit.what:S.priceEdit===pk&&(!S.priceRow||S.priceRow===pid)?"price":null;
+    const open=what=>{S.priceEdit=null;S.rowEdit=null;S.pick=null;if(ed!==what){if(what==="price"){S.priceEdit=pk;S.priceRow=pid}else S.rowEdit={id:pid,what}}renderShop();
+      const f=document.querySelector("li.editing input");if(f){f.focus();if(f.select)f.select()}};
+    return h("li",{class:"shop-item"+(e.done?" checked":"")+(ed?" editing":"")+(age<700?" pop":""),style:age<700?`--pop-delay:-${age}ms`:null},
+      h("div",{class:"item row3",onclick:ev=>{if(!ev.target.closest("button"))toggleItem(e)}},
+        h("button",{type:"button",class:"check-btn","aria-pressed":e.done?"true":"false","aria-label":(e.done?"Uncheck ":"Check off ")+(e.extra?e.name:itemText(e)),onclick:()=>toggleItem(e)},
+          h("span",{class:"box","aria-hidden":"true"},ico("check"))),
         ingArt(e.name,e.section),
-        h("span",{class:"item-text"},h("span",{class:"name"},e.name,!e.done&&e.covered&&h("span",{class:"have-tag",text:"in pantry"}),
-            !e.done&&part&&h("span",{class:"have-tag",text:`have ${[fmtQty(e.have),e.unit].filter(Boolean).join(" ")}`})),
-          h("span",{class:"from"},c!=null&&h("span",{class:"price-tag",title:`${e.cost.packs} × ${sizeText(e.cost.pr)}`,text:money(c)}),
-            c!=null&&h("span",{class:"packs",text:`${e.cost.packs} × ${sizeText(e.cost.pr)} · `}),e.extra?"Added by hand":e.from.join(", ")),
+        h("button",{type:"button",class:"item-text name-btn"+(ed==="name"?" open":""),"aria-expanded":ed==="name"?"true":"false","aria-label":`Name: ${e.name}. Tap to rename`,onclick:()=>open("name")},
+          h("span",{class:"name"},e.name,!e.done&&e.covered&&h("span",{class:"have-tag",text:"in pantry"}),
+            !e.done&&part&&h("span",{class:"have-tag",text:`have ${amountText(e.have,e.unit)}`})),
+          h("span",{class:"from"},e.extra?"Added by hand":e.from.join(", ")),
           !e.covered&&storeLine(e,c)),
-        qty&&h("span",{class:"qty",text:qty})),
-      S.priceMode?priceBtn(e):e.extra?h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x"))
-        :h("button",{type:"button",class:"x","aria-label":`Remove ${e.name} from the list`,onclick:()=>hideItem(e)},ico("x")),open&&priceEditor(e));
+        h("button",{type:"button",class:"qty qty-btn"+(qty?"":" empty")+(ed==="qty"?" open":""),"aria-expanded":ed==="qty"?"true":"false","aria-label":qty?`Amount: ${qty}. Tap to change`:`Add an amount for ${e.name}`,onclick:()=>open("qty")},
+          qty?qty:h("span",{},ico("plus"),"Amt")),
+        e.covered?null:h("button",{type:"button",class:"price-btn row-price"+(c==null?" empty":"")+(ed==="price"?" open":""),"aria-expanded":ed==="price"?"true":"false",
+            "aria-label":c!=null?`Price: ${money(c)} for ${e.cost.packs} × ${sizeText(e.cost.pr)}. Tap to change`:`Add a price for ${e.name}`,onclick:()=>open("price")},
+          c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:`${e.cost.packs>1?e.cost.packs+" × ":""}${sizeText(e.cost.pr)}`})]:h("span",{},ico("plus"),"Price"))),
+      ed==="price"&&priceEditor(e),ed==="qty"&&qtyEditor(e,part?e.need:e.qty),ed==="name"&&nameEditor(e));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
     tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
