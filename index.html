@@ -343,8 +343,9 @@ const rowWs=x=>x.week_start||curWs();
 /* Pick out the chosen week's meals, checked items and (once shared) the organizer's suggested week. */
 function applyWeek(){
   const ws=curWs(),mine=x=>x.user_id===S.planUid&&rowWs(x)===ws;
-  S.plan=(S.rawPlan||[]).filter(mine).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day}));
   S.checks=new Set((S.rawChecks||[]).filter(mine).map(x=>x.item_key));
+  const sv={};for(const k of S.checks){const m=SERV_RE.exec(k);if(m)sv[m[1]]=+m[2]}
+  S.plan=(S.rawPlan||[]).filter(mine).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day,serv:sv[p.recipe_id]||null}));
   const shared=S.ownerUid&&S.sharedWeeks&&S.sharedWeeks.has(S.ownerUid+"|"+ws);
   S.suggest=S.ownerUid&&S.planUid!==S.ownerUid&&shared?(S.rawPlan||[]).filter(p=>p.user_id===S.ownerUid&&rowWs(p)===ws).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
   S.weekShared=!!(S.sharedWeeks&&S.sharedWeeks.has(S.planUid+"|"+ws));
@@ -367,10 +368,27 @@ async function toggleShare(){
   if(ok)toast(on?"Taken back. The family no longer sees this week.":"Shared. The family now sees this as the suggested week.");
 }
 const inPlan=rid=>S.plan.some(p=>p.recipeId===rid);
+/* Servings per planned meal: saved for the shown week as "serv~<recipe id>~<n>" in checked_items
+   (no schema change). Unset means the recipe's own servings. The Shopping list scales by these. */
+const SERV_RE=/^serv~(.+)~(\d+)$/;
+function planServ(rid){const p=S.plan.find(x=>x.recipeId===rid),r=S.byId[rid];return(p&&p.serv)||(r&&r.servings)||null}
+async function setPlanServ(r,n){
+  const p=S.plan.find(x=>x.recipeId===r.id);if(!p||!r.servings)return;
+  n=Math.min(99,Math.max(1,n));const ws=curWs();
+  const old=[...S.checks].filter(k=>{const m=SERV_RE.exec(k);return m&&m[1]===r.id});
+  const nk=n===r.servings?null:`serv~${r.id}~${n}`;
+  return mutate(()=>{old.forEach(k=>S.checks.delete(k));if(nk)S.checks.add(nk);p.serv=nk?n:null},
+    async()=>{
+      if(old.length){const d=await sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",ws).in("item_key",old);if(d.error)return d}
+      return nk?sb.from("checked_items").upsert({user_id:S.planUid,week_start:ws,item_key:nk}):{error:null};
+    });
+}
 async function toggleWeek(r){
-  const on=inPlan(r.id);
+  const on=inPlan(r.id),sv=[...S.checks].filter(k=>{const m=SERV_RE.exec(k);return m&&m[1]===r.id});
   await mutate(()=>{if(on)S.plan=S.plan.filter(p=>p.recipeId!==r.id);else S.plan.push({id:r.id,recipeId:r.id,day:0})},
-    ()=>on?sb.from("week_plan").delete().match({user_id:S.planUid,week_start:curWs(),recipe_id:r.id}):sb.from("week_plan").upsert({user_id:S.planUid,week_start:curWs(),recipe_id:r.id,day:0}));
+    ()=>on?Promise.all([sb.from("week_plan").delete().match({user_id:S.planUid,week_start:curWs(),recipe_id:r.id}),
+        sv.length?sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",curWs()).in("item_key",sv):{error:null}])
+      :sb.from("week_plan").upsert({user_id:S.planUid,week_start:curWs(),recipe_id:r.id,day:0}));
 }
 async function setDay(rid,day){
   await mutate(()=>{const p=S.plan.find(x=>x.recipeId===rid);if(p)p.day=day},
@@ -444,12 +462,13 @@ function buildList(){
   const map=new Map();
   for(const p of S.plan){
     const r=S.byId[p.recipeId];if(!r||!Array.isArray(r.ingredients))continue;
+    const k=p.serv&&r.servings?p.serv/r.servings:1;
     for(const ing of r.ingredients){
       if(!ing||!ing.name)continue;
       const unit=normUnit(ing.unit),key=normName(ing.name)+"|"+unit;
       let e=map.get(key);
       if(!e){e={key,name:String(ing.name).trim(),unit,qty:0,hasQty:false,section:SECTIONS.includes(ing.section)?ing.section:"Other",from:[]};map.set(key,e)}
-      if(typeof ing.qty==="number"){e.qty+=ing.qty;e.hasQty=true}
+      if(typeof ing.qty==="number"){e.qty+=ing.qty*k;e.hasQty=true}
       if(!e.from.includes(r.title))e.from.push(r.title);
     }
   }
@@ -1076,6 +1095,8 @@ function mealRow(p,r){
     h("div",{class:"meal-text"},
       h("button",{type:"button",class:"meal-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       r.sides&&h("div",{class:"meal-sides",text:"With "+r.sides}),
+      r.servings&&h("button",{type:"button",class:"meal-serv"+(p.serv?" changed":""),"aria-label":`${planServ(r.id)} servings. Change servings for ${r.title}`,onclick:()=>openDetail(r.id,true)},
+        ico("users"),h("span",{text:`${planServ(r.id)} serving${planServ(r.id)===1?"":"s"}`})),
       stars(a.mine,n=>rate(r.id,n),{sm:true})),
     h("button",{type:"button",class:"icon-btn","aria-label":`Options for ${r.title}`,"aria-haspopup":"menu",
       onclick:e=>openMenu(e.currentTarget,[
@@ -1405,15 +1426,17 @@ function useBox(r,k){
     btn(armed?"primary":"","package",armed?`Tap again to take ${ch.length} from pantry`:"Cooked it? Take from pantry",{onclick:()=>usePantry(r,k)}),
     h("p",{class:"hint",text:"Uses "+ch.map(o=>`${o.p.name} (${o.left<=1e-3?"used up":amountText(Math.round(o.left*100)/100,o.a.u)+" left"})`).join(", ")}));
 }
-function openDetail(id){S.detail=id;S.servings=null;openOverlay("detail");renderDetail();document.getElementById("sheet").scrollTop=0}
+function openDetail(id,toServ){S.detail=id;S.servings=null;openOverlay("detail");renderDetail();const sh=document.getElementById("sheet");sh.scrollTop=0;
+  if(toServ){const st=sh.querySelector(".stepper");if(st)st.scrollIntoView({block:"center"})}}
 let delArm=0;
 function renderDetail(){
   const sheet=document.getElementById("sheet"),top=sheet.scrollTop,r=S.byId[S.detail];
   if(!r){closeOverlay();return}
   const a=ratingsFor(r.id),on=inPlan(r.id),src=httpsOnly(r.source);
   const raters=Object.entries(a.m).filter(([u])=>u!==S.me);
-  const base=r.servings,n=base?(S.servings||base):0,k=base?n/base:1;
-  const setServ=v=>{S.servings=Math.min(999,Math.max(1,v));renderDetail()};
+  /* For a recipe in the shown week, the stepper is that meal's planned servings (it scales the Shopping list). */
+  const base=r.servings,n=base?(on?planServ(r.id):(S.servings||base)):0,k=base?n/base:1;
+  const setServ=v=>{if(on){setPlanServ(r,v);return}S.servings=Math.min(999,Math.max(1,v));renderDetail()};
   const facts=[r.prep&&["Prep",fmtMin(r.prep)],r.cook&&["Cook",fmtMin(r.cook)],base&&["Serves",String(base)]].filter(Boolean);
   const ings=r.ingredients||[];
   sheet.replaceChildren(...[
@@ -1434,7 +1457,7 @@ function renderDetail(){
         h("button",{type:"button",class:"icon-btn","aria-label":"Fewer servings",disabled:n<=1,onclick:()=>setServ(n-1)},ico("minus")),
         h("span",{class:"stepper-val","aria-live":"polite",text:`${n} serving${n===1?"":"s"}`}),
         h("button",{type:"button",class:"icon-btn","aria-label":"More servings",onclick:()=>setServ(n+1)},ico("plus")))),
-    base&&n!==base&&h("p",{class:"hint",text:`Amounts scaled from ${base} serving${base===1?"":"s"}. Ingredients without an amount stay as written.`}),
+    base&&(n!==base||on)&&h("p",{class:"hint",text:[n!==base?`Amounts scaled from ${base} serving${base===1?"":"s"}.`:"",on?`Your shopping list for ${weekLabel(S.weekOff||0).toLowerCase()} uses ${n} serving${n===1?"":"s"}.`:""].filter(Boolean).join(" ")}),
     ings.length?h("ul",{class:"ing"},ings.map(i=>h("li",{},
       ingArt(i.name,i.section),
       h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),

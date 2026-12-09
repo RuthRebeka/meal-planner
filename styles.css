@@ -890,3 +890,13 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .deal-line .nw{white-space:nowrap}
 .store-tag.lowesfoods{background:color-mix(in srgb,var(--olive) 22%,var(--card));color:#3F4F1E}
 .cs-part.lowesfoods .cs-dot{background:var(--olive)}
+
+/* ---------- planned servings (My Week meal rows) ---------- */
+.meal-serv{justify-self:start;display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:-8px 0 -8px -6px;padding:0 8px;border:0;background:none;
+  font:inherit;font-size:.78rem;font-weight:600;color:var(--herb-deep);cursor:pointer;border-radius:999px}
+.meal-serv .ico,.meal-serv svg{width:15px;height:15px}
+.meal-serv span{background:var(--sage);border-radius:999px;padding:2px 9px}
+.meal-serv.changed span{background:var(--butter)}
+.meal-serv:focus-visible{outline:2px solid var(--herb-deep);outline-offset:-2px}
+.meal-serv span{white-space:nowrap}
+@media (max-width:360px){.meal-serv{margin-left:-8px}.meal-serv svg{display:none}.meal-serv span{padding:2px 8px}}
