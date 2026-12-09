@@ -841,7 +841,7 @@ function buildViews(){
   V.panBody=h("div",{class:"shop-body"});
   V.pantryView=h("section",{},
     h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),tabArt("pantry","pantry","head-illo")),
-    h("p",{class:"hint",text:"What you keep at home. Give items an amount, like 16 oz, and your shopping list only asks for the rest. Move checked items to pantry on the list adds the packages you bought."}),
+    h("p",{class:"hint",text:"What you keep at home. Add an amount, like 16 oz, and your shopping list only asks for the rest."}),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addPantry(V.panName.value,V.panSec.value))V.panName.value=""}},
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
     V.panBody);
@@ -899,7 +899,7 @@ function friendStrip(){
     h("div",{class:"fs-chips"},fs.map(f=>{const n=friendMeals(f).length;
       return h("button",{type:"button",class:"fs-chip",onclick:()=>openFriendWeek(f)},
         h("span",{class:"avatar sm"},h("span",{text:(S.names[f]||"?").trim().charAt(0).toUpperCase()})),
-        h("span",{class:"fs-name",text:firstName(f)}),h("span",{class:"fs-n",text:n?String(n):"–","aria-label":n+" meals"}))})));
+        h("span",{class:"fs-name",text:firstName(f)}),n>0&&h("span",{class:"fs-n",text:String(n),"aria-label":n+" meals"}))})));
 }
 function renderSuggested(){
   V.suggestBox.replaceChildren();
@@ -1558,7 +1558,7 @@ function renderDetail(){
       a.n>0&&h("div",{class:"rating-note",text:`Average ${a.avg.toFixed(1)} from ${a.n} rating${a.n>1?"s":""}`})),
     facts.length>0&&h("dl",{class:"facts"},facts.map(([l,v])=>h("div",{},h("dt",{text:l}),h("dd",{text:v})))),
     btn(on?"":"primary wide",on?"x":"calendar-plus",on?"Remove from my week":"Add to week",{onclick:()=>toggleWeek(r)}),
-    raters.length>0&&h("div",{class:"raters"},raters.map(([u,v])=>h("div",{},h("span",{text:nameOf(u)+"'s rating"}),stars(v,null)))),
+    raters.length>0&&h("div",{class:"raters"},raters.map(([u,v])=>h("div",{},h("span",{text:firstName(u)+"'s rating"}),stars(v,null)))),
     h("div",{class:"sec-line"},h("h3",{text:"Ingredients"}),
       base&&h("div",{class:"stepper",role:"group","aria-label":"Servings"},
         h("button",{type:"button",class:"icon-btn","aria-label":"Fewer servings",disabled:n<=1,onclick:()=>setServ(n-1)},ico("minus")),

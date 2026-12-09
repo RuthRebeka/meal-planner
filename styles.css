@@ -932,3 +932,31 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .row-edit .re-qty input.qty-in{flex:0 0 4em;width:4em;text-align:center}
 .shop-item .row-price{margin-right:6px}
 .row-edit select.cat-in{width:100%;min-height:var(--tap)}
+
+/* ===== UI cleanup layer (Dec 9): consistent tap sizes, tidier rows, small polish ===== */
+/* Every small button reaches a full 44px tap height. */
+.btn.small{min-height:var(--tap)}
+/* My Week: the three week buttons fill their rows evenly instead of leaving ragged gaps. */
+.overview-actions .btn{flex:1 1 auto}
+/* Friends' weeks: label sits above the chips on phones, so chips line up in one row. */
+@media (max-width:599px){
+  .friend-strip{flex-direction:column;align-items:stretch;gap:6px}
+  .fs-chips{flex:none}
+}
+.fs-chip{min-height:var(--tap)}
+/* Category chips read like the card labels: "Mexican", not "mexican". */
+.tagrow button,.rcard-tag,.sheet .meta.row .chip{text-transform:capitalize}
+/* Recipes: "Sort by" stays readable to screen readers; the sort menu and "Uses my pantry" share one line. */
+.sortbar label[for="sort"]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sortbar select{flex:1 1 9em;max-width:15em}
+.sortbar .pan-match{margin-left:0}
+/* Recipe page: section headings get one dashed rule, like Ingredients and Photos. */
+.sheet h3::after{content:none}
+/* Recipe page: other people's ratings keep name and stars on one tidy line. */
+.raters div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.raters div .stars{flex:none}
+/* Pantry: a little air between the note and the add row. */
+#view .hint+.addrow{margin-top:12px}
+@media (max-width:360px){.sortbar select{max-width:none;flex-basis:100%}.sortbar .pan-match{flex:1 1 100%;justify-content:center}}
+/* Shopping: price boxes share one width so the amount and price columns line up down the list. */
+@media (min-width:401px){.shop-item .row-price{min-width:4.6em;justify-content:center;text-align:center}}
