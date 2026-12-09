@@ -451,11 +451,19 @@ function buildList(){
     }
   }
   /* Pantry amounts count against the list: "need" is what is left to buy. */
+  /* One pantry amount is shared by every list line it covers ("garlic" 2 cloves + "garlic cloves" 3 cloves
+     both draw on the same garlic), so an item only counts as covered when there is enough for the whole week. */
+  const left=new Map();
   for(const e of map.values()){
     const hv=pantryHave(e.name,e.unit);
     if(!hv){e.need=e.hasQty?e.qty:null;continue}
     if(hv.all||!e.hasQty){e.covered=true;e.need=0;continue}
-    e.have=hv.q;e.need=Math.max(0,e.qty-hv.q);if(e.need<1e-6){e.covered=true;e.need=0}
+    const a=parseAmount(hv.p.qty),E=priceEntry(e.name);
+    if(!left.has(hv.p.id))left.set(hv.p.id,a.q);
+    const rem=left.get(hv.p.id),avail=Math.max(0,convertQty(rem,a.u,e.unit,E)??hv.q);
+    const use=Math.min(avail,e.qty);
+    left.set(hv.p.id,Math.max(0,rem-(convertQty(use,e.unit,a.u,E)??use)));
+    e.have=avail;e.need=Math.max(0,e.qty-avail);if(e.need<1e-6){e.covered=true;e.need=0}
   }
   return[...map.values()].filter(e=>!S.checks.has(hideKey(e.key))&&!(S.skipHave&&e.covered&&!S.checks.has(ck(e.key))));
 }
@@ -600,6 +608,13 @@ function costOf(name,q,u){
   return{cost:packs*pr.p,packs,pr,rough};
 }
 /* Pantry amounts: how much of a list item is already on the shelf. */
+/* Recipe page tag: what the pantry has for this ingredient at the shown servings. */
+function pantryTag(i,k){
+  const unit=normUnit(i.unit),q=typeof i.qty==="number"?i.qty*k:null,hv=pantryHave(i.name,unit);
+  if(hv&&(hv.all||q==null||hv.q>=q-1e-6))return h("span",{class:"pantry-tag have",text:"in pantry"});
+  if(hv&&hv.q>0)return h("span",{class:"pantry-tag some",text:"some in pantry"});
+  return i.staple?h("span",{class:"pantry-tag staple",text:"staple"}):null;
+}
 function pantryHave(name,unit){
   const k=pantryKey(name);if(!k)return null;
   const p=S.pantry.find(x=>pantryKey(x.name)===k);if(!p)return null;
@@ -1379,7 +1394,7 @@ function renderDetail(){
     ings.length?h("ul",{class:"ing"},ings.map(i=>h("li",{},
       ingArt(i.name,i.section),
       h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
-      h("span",{class:"ing-name"},i.name,i.staple&&h("span",{class:"pantry-tag",text:"pantry"}))))):h("p",{class:"hint",text:"No ingredients saved."}),
+      h("span",{class:"ing-name"},i.name,pantryTag(i,k))))):h("p",{class:"hint",text:"No ingredients saved."}),
     ings.length&&S.me&&useBox(r,k),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
