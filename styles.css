@@ -839,3 +839,16 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .use-pantry{margin:12px 0 4px}
 .use-pantry .btn{width:100%}
 .use-pantry .hint{margin:6px 2px 0;font-size:.84rem}
+
+/* Walmart product picker (Dec 9) */
+.price-edit .pick-toggle{align-self:flex-start;min-height:var(--tap);margin-top:.35rem}
+.price-edit .pick{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem}
+.price-edit .pick-q{width:100%;min-height:var(--tap);box-sizing:border-box}
+.pick-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.3rem}
+.pick-item{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;width:100%;min-height:var(--tap);padding:.45rem .65rem;text-align:left;
+  background:var(--paper,#fffaf0);border:1px solid rgba(0,0,0,.14);border-radius:10px;font:inherit;color:inherit;cursor:pointer}
+.pick-item.on{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.pick-item .pk-t{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.pick-item .pk-p{font-size:.85em;opacity:.75}
+.pick-none{font-size:.9em;opacity:.75;padding:.3rem 0}
+.price-edit .btn{min-height:var(--tap)}
