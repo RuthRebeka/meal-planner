@@ -714,7 +714,9 @@ function buildViews(){
       h("div",{class:"page-title"},h("h2",{text:"My Cookbook"}),h("div",{class:"sub",id:"recipes-sub"}))),
     h("div",{class:"search search-lg"},ico("search"),V.q),
     h("div",{class:"tag-bar"},V.tags,btn("primary add-recipe","plus","Add recipe",{onclick:()=>openForm(null)})),
-    h("div",{class:"sortbar"},h("label",{for:"sort",text:"Sort by"}),V.sort),
+    h("div",{class:"sortbar"},h("label",{for:"sort",text:"Sort by"}),V.sort,
+      V.panMatch=h("button",{type:"button",class:"pan-match","aria-pressed":"false",onclick:()=>{S.panMatch=!S.panMatch;lsSet("mp-pan-match",S.panMatch?"1":"0");renderRecipes()}},tabArt("pantry","pantry"),h("span",{text:"Uses my pantry"}))),
+    V.panHint=h("p",{class:"pan-hint",hidden:true}),
     V.list);
   V.extraName=h("input",{class:"field",id:"extra-name",placeholder:"Add your own item, like paper towels","aria-label":"Add your own item"});
   V.extraSec=h("select",{class:"field","aria-label":"Store section"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));
@@ -766,7 +768,7 @@ function showTab(t){
 }
 const canEdit=r=>!!S.me&&(S.isAdmin||r.author===S.me);
 
-function recipeCard(r){
+function recipeCard(r,match){
   const a=ratingsFor(r.id),on=inPlan(r.id),t=timeText(r);
   return h("li",{class:"rcard"},
     h("div",{class:"rcard-art"},
@@ -778,6 +780,7 @@ function recipeCard(r){
     h("div",{class:"rcard-body"},
       h("button",{type:"button",class:"rcard-title",onclick:()=>openDetail(r.id)},h("span",{class:"clamp",text:r.title})),
       stars(a.mine,n=>rate(r.id,n),{sm:true}),
+      match&&h("div",{class:"pan-count",text:`${match.have} of ${match.total} in pantry`}),
       (t||r.sample)&&h("div",{class:"rcard-meta"},
         t&&h("span",{class:"time"},ico("clock"),t),
         r.sample&&h("span",{class:"chip sample",text:"Sample"}))));
@@ -1103,23 +1106,42 @@ function sortVal(r){
   if(S.sort.startsWith("u:"))return(S.rmap[r.id]||{})[S.sort.slice(2)]||0;
   return 0;
 }
+// Pantry match: how many of a recipe's ingredients are in the pantry.
+// Staple-flagged ingredients and salt, pepper and water are left out, since nearly everyone has them.
+const PAN_SKIP=new Set(["salt","pepper","black pepper","salt and pepper","water","ice"]);
+function pantryMatch(r,keys){
+  const seen=new Set();let have=0;
+  for(const i of r.ingredients||[]){
+    if(!i||!i.name||i.staple)continue;
+    const k=pantryKey(i.name);if(!k||PAN_SKIP.has(k)||seen.has(k))continue;
+    seen.add(k);if(keys.has(k))have++;
+  }
+  return{have,total:seen.size};
+}
 function renderRecipes(){
   syncSortOptions();
+  const panKeys=new Set(S.pantry.map(p=>pantryKey(p.name)).filter(Boolean));
+  const pm=new Map(S.recipes.map(r=>[r.id,pantryMatch(r,panKeys)]));
+  V.panMatch.setAttribute("aria-pressed",S.panMatch?"true":"false");
   const tags=[...new Set(S.recipes.flatMap(r=>r.tags||[]))].sort();
   V.tags.replaceChildren(...[["","All"],...tags.map(t=>[t,t])].map(([t,l])=>h("button",{type:"button",text:l,"aria-pressed":S.tag===t?"true":"false",onclick:()=>{S.tag=t;renderRecipes()}})));
   const q=S.q.trim().toLowerCase();
   let rs=S.recipes.filter(r=>(!S.tag||(r.tags||[]).includes(S.tag))&&(!q||r.title.toLowerCase().includes(q)||(r.tags||[]).some(t=>t.includes(q))||(r.ingredients||[]).some(i=>String(i.name).toLowerCase().includes(q))));
-  if(S.sort==="title")rs.sort((a,b)=>a.title.localeCompare(b.title));
+  if(S.panMatch)rs=rs.filter(r=>pm.get(r.id).have>0);
+  V.panHint.hidden=!S.panMatch;
+  V.panHint.textContent=!S.panMatch?"":!S.pantry.length?"Your pantry is empty. Add items on the Pantry tab to see matches.":`${rs.length} recipe${rs.length===1?" uses":"s use"} something from your pantry. Best matches first.`;
+  if(S.panMatch)rs.sort((a,b)=>{const x=pm.get(a.id),y=pm.get(b.id);return(y.have-x.have)||(y.have/y.total-x.have/x.total)||a.title.localeCompare(b.title)});
+  else if(S.sort==="title")rs.sort((a,b)=>a.title.localeCompare(b.title));
   else if(S.sort==="new")rs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   else rs.sort((a,b)=>(sortVal(b)-sortVal(a))||(ratingsFor(b.id).avg-ratingsFor(a.id).avg)||a.title.localeCompare(b.title));
   document.getElementById("recipes-sub").textContent=`${S.recipes.length} saved recipe${S.recipes.length===1?"":"s"}`+(rs.length!==S.recipes.length?` · showing ${rs.length}`:"");
   V.list.replaceChildren();
   if(!rs.length){
-    V.list.append(h("li",{class:"empty"},illo("bowl","empty-art"),h("p",{text:S.recipes.length?"No recipes match that search.":(S.ready?"No recipes yet. Add your first one.":"Loading…")}),
+    V.list.append(h("li",{class:"empty"},illo("bowl","empty-art"),h("p",{text:S.recipes.length?(S.panMatch&&S.pantry.length?"No recipes use your pantry items yet.":S.panMatch?"Nothing in your pantry yet.":"No recipes match that search."):(S.ready?"No recipes yet. Add your first one.":"Loading…")}),
       !S.recipes.length&&S.ready&&btn("primary","plus","Add recipe",{onclick:()=>openForm(null)})));
     return;
   }
-  rs.forEach(r=>V.list.append(recipeCard(r)));
+  rs.forEach(r=>V.list.append(recipeCard(r,S.panMatch?pm.get(r.id):null)));
 }
 
 function togglePanCat(k){
@@ -1568,6 +1590,7 @@ document.addEventListener("keydown",e=>{if(LB){if(e.key==="Escape"){e.preventDef
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.me&&!S.overlay)loadAll()});
 S.hideDone=lsGet("mp-hide-done")==="1";
 S.skipHave=lsGet("mp-skip-have")==="1";
+S.panMatch=lsGet("mp-pan-match")==="1";
 try{S.collapsed=new Set(JSON.parse(lsGet("mp-collapsed")||"[]"))}catch{S.collapsed=new Set()}
 try{S.panCollapsed=new Set(JSON.parse(lsGet("mp-pan-collapsed")||"[]"))}catch{S.panCollapsed=new Set()}
 buildViews();
