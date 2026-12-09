@@ -912,7 +912,7 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .shop-item .row-price{flex:none;min-height:var(--tap);min-width:var(--tap)}
 .shop-item .name-in{width:100%;min-height:var(--tap);box-sizing:border-box}
 .shop-item .price-edit .btn .ico,.shop-item .price-edit .btn svg{width:16px;height:16px}
-@media (max-width:400px){.shop-item .item.row3 .ing-art{display:none}.shop-item .qty-btn{max-width:5.2em}}
+@media (max-width:400px){.shop-item .item.row3 .ing-art{width:34px;height:34px}.shop-item .item.row3 .check-btn{width:36px;min-width:36px}.shop-item .qty-btn{max-width:5.2em}}
 .shop-item .row-price{margin-right:0}
 
 /* Store colors (Ruth, Dec 9): Walmart red, Food Lion blue, Lowes Foods green */
