@@ -190,7 +190,13 @@ const ART = {
   ART.normalize = normalize;
   /* Pantry matching keeps words that name a different item ("red onion" is not "onion", "sweet potato" is not "potato"). */
   const KEEP = new Set(["red", "green", "sweet"]);
-  ART.pantryKey = s => words(s).filter(w => KEEP.has(w) || !dropSet.has(w)).join(" ");
+  ART.pantryKeyStrict = s => words(s).filter(w => KEEP.has(w) || !dropSet.has(w)).join(" ");
+  /* Pantry matching also ignores words for the form or cut of an item, so "garlic cloves" is "garlic",
+     "boneless chicken breasts" is "chicken" and "all-purpose flour" is "flour". */
+  const FORM = new Set(("clove head bulb stalk rib sprig bunch leaf leave piece chunk wedge stick floret spear kernel " +
+    "breast thigh fillet filet tender cutlet loin pinch dash handful jar bottle box packet container carton loaf " +
+    "virgin all purpose kosher").split(" ").map(singular));
+  ART.pantryKey = s => { const k = words(s).filter(w => KEEP.has(w) || !(dropSet.has(w) || FORM.has(w))).join(" "); return k || ART.pantryKeyStrict(s); };
 
   const url = file => file && /^[A-Za-z0-9._-]+$/.test(file) ? ART.base + file : "";
   /* Picture URL, or "" when the art has not been added yet. */

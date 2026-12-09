@@ -578,7 +578,9 @@ function priceEntry(name){
   for(const[a,E]of PIDX)if(a.length>bl&&pad.includes(" "+a+" ")){best=E;bl=a.length}
   return best;
 }
-const priceKey=n=>String(pantryKey(cleanItem(n)||n)||"").slice(0,120);
+/* Saved prices keep the stricter key, so prices saved before loose pantry matching still line up. */
+const strictKey=n=>(ART.pantryKeyStrict?ART.pantryKeyStrict(n):pantryKey(n))||String(n||"").trim().toLowerCase();
+const priceKey=n=>String(strictKey(cleanItem(n)||n)||"").slice(0,120);
 /* The package price used for an item: the household's own, else the starting estimate.
    {p: price of one package, s: amount in it, u: its unit}. */
 function priceFor(name){
