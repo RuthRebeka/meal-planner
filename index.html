@@ -290,13 +290,22 @@ function allRaters(){return[...new Set(Object.values(S.rmap).flatMap(m=>Object.k
 function stars(val,onPick,opts){
   opts=opts||{};
   const v=Math.round((Number(val)||0)*2)/2;
-  const wrap=h("div",{class:"stars"+(opts.sm?" sm":""),role:onPick?"group":"img","aria-label":onPick?(v?`Your rating: ${v} out of 5. Tap a star for a full star, double tap for a half star`:"Your rating. Tap a star for a full star, double tap for a half star"):(val?`${Math.round(val*10)/10} out of 5 stars`:"Not rated")});
+  const wrap=h("div",{class:"stars"+(opts.sm?" sm":""),role:onPick?"group":"img","aria-label":onPick?(v?`Your rating: ${v} out of 5. Tap a star for a full star, double tap or click its left half for a half star`:"Your rating. Tap a star for a full star, double tap or click its left half for a half star"):(val?`${Math.round(val*10)/10} out of 5 stars`:"Not rated")});
   for(let i=1;i<=5;i++){
     const full=i<=v,half=!full&&i-.5===v;
-    const b=h(onPick?"button":"span",{class:"star"+(full?" on":"")+(half?" half":""),type:onPick?"button":null,"aria-label":onPick?`Rate ${i} star${i>1?"s":""}`:null,onclick:onPick?e=>starTap(e.currentTarget,i,onPick):null});
+    const b=h(onPick?"button":"span",{class:"star"+(full?" on":"")+(half?" half":""),type:onPick?"button":null,"aria-label":onPick?`Rate ${i} star${i>1?"s":""}`:null,onclick:onPick?e=>starClick(e,i,onPick):null});
     b.innerHTML=half?STAR+STAR:STAR;wrap.append(b);
   }
   return wrap;
+}
+/* Mouse: click the left half of a star for a half star. Touch: tap = full, double tap = half. */
+const finePointer=matchMedia("(hover:hover) and (pointer:fine)");
+function starClick(e,i,onPick){
+  const btn=e.currentTarget,svg=btn.querySelector("svg");
+  if(finePointer.matches&&e.detail>0&&svg&&e.pointerType!=="touch"&&e.pointerType!=="pen"){
+    const r=svg.getBoundingClientRect();onPick(e.clientX<r.left+r.width/2?i-.5:i);return;
+  }
+  starTap(btn,i,onPick);
 }
 /* single tap = full star; a second tap on the same star soon after = half star */
 let starTapState=null;
