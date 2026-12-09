@@ -244,7 +244,7 @@ async function loadAll(){
     S.planUid=(mine&&mine.household)||S.me;S.isOrganizer=S.isAdmin&&S.planUid===S.ownerUid;
     S.houseOwner=S.planUid;S.people=prof.data.map(p=>({id:p.id,household:p.household||null}));S.house=prof.data.filter(p=>(p.household||p.id)===S.planUid).map(p=>p.id);
     S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
-    S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
+    S.rawExtras=ext.data;applyWeek();
     S.prices=new Map(S.pricesRaw.filter(x=>x.user_id===S.planUid).map(x=>[x.item_key,{p:Number(x.price),s:Number(x.size)||1,u:x.unit||"",pid:x.product_id||null}]).filter(x=>isFinite(x[1].p)));
     S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,qty:x.qty||""}));
     S.ready=true;S.failed=false;
@@ -349,6 +349,8 @@ function applyWeek(){
   const shared=S.ownerUid&&S.sharedWeeks&&S.sharedWeeks.has(S.ownerUid+"|"+ws);
   S.suggest=S.ownerUid&&S.planUid!==S.ownerUid&&shared?(S.rawPlan||[]).filter(p=>p.user_id===S.ownerUid&&rowWs(p)===ws).map(p=>({id:p.recipe_id,recipeId:p.recipe_id,day:p.day})):[];
   S.weekShared=!!(S.sharedWeeks&&S.sharedWeeks.has(S.planUid+"|"+ws));
+  /* hand-added shopping items belong to the week they were added to */
+  S.extras=(S.rawExtras||[]).filter(mine).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
 }
 function setWeekOff(n){
   n=Math.max(0,Math.min(WEEKS_AHEAD,n));if(n===S.weekOff)return;
@@ -411,11 +413,11 @@ async function useSuggested(){
 async function clearWeek(){
   if(Date.now()-S.confirmClear>4000){S.confirmClear=Date.now();renderWeek();setTimeout(renderWeek,4100);return}
   S.confirmClear=0;
-  /* clears the chosen week; your own extra items are cleared only with this week */
-  const ws=curWs(),now=!S.weekOff;
-  await mutate(()=>{S.plan=[];S.checks=new Set();if(now)S.extras=[]},
+  /* clears the chosen week, including its hand-added shopping items */
+  const ws=curWs();
+  await mutate(()=>{S.plan=[];S.checks=new Set();S.extras=[]},
     ()=>Promise.all([sb.from("week_plan").delete().match({user_id:S.planUid,week_start:ws}),sb.from("checked_items").delete().match({user_id:S.planUid,week_start:ws}),
-      now?sb.from("extra_items").delete().eq("user_id",S.planUid):Promise.resolve({error:null})]));
+      sb.from("extra_items").delete().match({user_id:S.planUid,week_start:ws})]));
 }
 
 /* ---------- pantry: only what the user adds ---------- */
@@ -557,7 +559,7 @@ async function addCheckedToPantry(){
 }
 async function addExtra(name,section){
   name=name.trim();if(!name)return false;
-  return mutate(null,()=>sb.from("extra_items").insert({user_id:S.planUid,name:name.slice(0,120),section}));
+  return mutate(null,()=>sb.from("extra_items").insert({user_id:S.planUid,name:name.slice(0,120),section,week_start:curWs()}));
 }
 
 /* ---------- units, prices and pantry amounts ---------- */
@@ -1264,7 +1266,7 @@ async function changeRow(e,q,u,name){
   const full=(q!=null&&q>0?amountText(q,u)+" ":"")+name;S.rowEdit=null;
   if(e.extra){await mutate(()=>{const x=S.extras.find(i=>i.id===e.id);if(x)x.name=full},()=>sb.from("extra_items").update({name:full}).eq("id",e.id));return}
   await mutate(null,async()=>{
-    const a=await sb.from("extra_items").insert({user_id:S.planUid,name:full,section:e.section,checked:!!e.done});if(bad(a))return a;
+    const a=await sb.from("extra_items").insert({user_id:S.planUid,name:full,section:e.section,checked:!!e.done,week_start:curWs()});if(bad(a))return a;
     return sb.from("checked_items").upsert({user_id:S.planUid,week_start:curWs(),item_key:hideKey(e.key)})});
 }
 async function removeRow(e){
@@ -1730,7 +1732,7 @@ async function start(session){
   const id=session&&session.user?session.user.id:null;
   if(startedFor===id)return;
   startedFor=id;
-  S.me=id;S.planUid=id;S.ready=false;S.pantry=[];S.plan=[];S.suggest=[];S.checks=new Set();S.rawPlan=[];S.rawChecks=[];S.sharedWeeks=new Set();S.weekOff=0;S.extras=[];
+  S.me=id;S.planUid=id;S.ready=false;S.pantry=[];S.plan=[];S.suggest=[];S.checks=new Set();S.rawPlan=[];S.rawChecks=[];S.sharedWeeks=new Set();S.weekOff=0;S.extras=[];S.rawExtras=[];
   closeOverlay();
   showTab(S.tab);
   if(id)await loadAll();
