@@ -1309,8 +1309,9 @@ function rowEditor(e,q){
     pickBox.replaceChildren(...(picking?[productPicker(e)]:[]));const i=pickBox.querySelector("input");if(i)i.focus()}},ico("search"),"Choose a store item");
   const lab=t=>h("div",{class:"re-label",text:t});
   return h("form",{class:"price-edit row-edit",onsubmit:ev=>{ev.preventDefault();save()}},
-    lab("Name"),h("div",{class:"pe-row"},name),
-    lab("Quantity"),h("div",{class:"pe-row"},num,usel),
+    h("div",{class:"re-line"},
+      h("label",{class:"re-name"},lab("Name"),name),
+      h("div",{class:"re-qty"},lab("Qty"),h("div",{class:"pe-row"},num,usel))),
     !e.covered&&[lab("Price of one package"),
       h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),pin,h("span",{class:"pe-per",text:"for"}),size,psel),
       h("div",{class:"pe-row"},h("span",{class:"pe-note",text:note}),pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},"Use best match")),

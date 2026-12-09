@@ -928,3 +928,13 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .row-edit .pe-actions{margin-top:.6rem}
 .shop-item span.qty-btn,.shop-item span.row-price{pointer-events:none}
 @media (max-width:400px){.shop-item .item.row3{gap:5px;padding-right:2px}.shop-item .row-price{min-width:52px;padding:2px 5px}.shop-item span.qty-btn{padding:3px 6px}}
+.row-edit .re-line{display:flex;gap:8px;align-items:flex-end}
+.row-edit .re-name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.35rem}
+.row-edit .re-name .name-in{min-width:0}
+.row-edit .re-qty{flex:0 0 auto;display:flex;flex-direction:column;gap:.35rem}
+.row-edit .re-qty .pe-row{flex-wrap:nowrap;gap:4px}
+.row-edit .re-qty input.price-in{flex:0 0 3.2em;width:3.2em;min-width:0}
+.row-edit .re-qty select.price-unit{flex:0 0 auto;width:5.6em;min-width:0}
+.row-edit .re-line .re-label{margin:0}
+.row-edit .re-line{align-items:flex-start}
+.row-edit .re-qty select.price-unit{width:4.8em}
