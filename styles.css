@@ -760,3 +760,8 @@ img.photo,.art img.photo{object-fit:cover;padding:0}
 .fw-list .meal-text{flex:1;min-width:0}
 .fw-list .pick-row>.btn{flex:0 0 auto}
 @media (max-width:420px){.fw-list .pick-row>.thumb,.fw-list .pick-row>.rthumb{display:none}}
+
+/* ---------- half-star ratings (double tap a star) ---------- */
+.star{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.star.half svg{grid-area:1/1}
+.star.half svg+svg{fill:var(--honey);color:var(--honey-ink);clip-path:inset(0 50% 0 0)}

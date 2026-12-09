@@ -220,7 +220,7 @@ async function loadAll(){
     S.photos={};(ph.data||[]).forEach(x=>{if(imgSrc(x.url))(S.photos[x.recipe_id]=S.photos[x.recipe_id]||[]).push({id:x.id,url:x.url,user:x.user_id,at:Date.parse(x.created_at)||0})});
     S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
     S.byId=Object.fromEntries(S.recipes.map(r=>[r.id,r]));
-    const m={};rat.data.forEach(x=>{(m[x.recipe_id]=m[x.recipe_id]||{})[x.user_id]=x.stars});S.rmap=m;
+    const m={};rat.data.forEach(x=>{(m[x.recipe_id]=m[x.recipe_id]||{})[x.user_id]=Number(x.stars)});S.rmap=m;
     S.names={};prof.data.forEach(p=>{S.names[p.id]=p.display_name||""});
     const admins=prof.data.filter(p=>p.is_admin);
     S.ownerUid=admins.length?admins[0].id:null;S.admins=admins.map(p=>p.id);
@@ -284,12 +284,23 @@ function nameOf(uid){return uid===S.me?"You":(S.names[uid]||"Other cook")}
 function allRaters(){return[...new Set(Object.values(S.rmap).flatMap(m=>Object.keys(m)))]}
 function stars(val,onPick,opts){
   opts=opts||{};
-  const wrap=h("div",{class:"stars"+(opts.sm?" sm":""),role:onPick?"group":"img","aria-label":onPick?"Your rating":(val?`${Math.round(val*10)/10} out of 5 stars`:"Not rated")});
+  const v=Math.round((Number(val)||0)*2)/2;
+  const wrap=h("div",{class:"stars"+(opts.sm?" sm":""),role:onPick?"group":"img","aria-label":onPick?(v?`Your rating: ${v} out of 5. Tap a star for a full star, double tap for a half star`:"Your rating. Tap a star for a full star, double tap for a half star"):(val?`${Math.round(val*10)/10} out of 5 stars`:"Not rated")});
   for(let i=1;i<=5;i++){
-    const b=h(onPick?"button":"span",{class:"star"+(i<=Math.round(val||0)?" on":""),type:onPick?"button":null,"aria-label":onPick?`Rate ${i} star${i>1?"s":""}`:null,onclick:onPick?()=>onPick(i):null});
-    b.innerHTML=STAR;wrap.append(b);
+    const full=i<=v,half=!full&&i-.5===v;
+    const b=h(onPick?"button":"span",{class:"star"+(full?" on":"")+(half?" half":""),type:onPick?"button":null,"aria-label":onPick?`Rate ${i} star${i>1?"s":""}`:null,onclick:onPick?e=>starTap(e.currentTarget,i,onPick):null});
+    b.innerHTML=half?STAR+STAR:STAR;wrap.append(b);
   }
   return wrap;
+}
+/* single tap = full star; a second tap on the same star soon after = half star */
+let starTapState=null;
+function starTap(btn,i,onPick){
+  const t=starTapState;
+  if(t&&t.btn===btn&&t.i===i){clearTimeout(t.timer);starTapState=null;onPick(i-.5);return}
+  if(t){clearTimeout(t.timer);t.fire()}
+  const fire=()=>{if(starTapState&&starTapState.btn===btn)starTapState=null;onPick(i)};
+  starTapState={btn,i,fire,timer:setTimeout(fire,320)};
 }
 async function rate(rid,n){
   const cur=ratingsFor(rid).mine;
