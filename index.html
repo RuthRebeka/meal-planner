@@ -216,10 +216,13 @@ async function loadAll(){
     S.reacts={};const rxSeen=new Set();(rx.data||[]).forEach(x=>{const k=x.photo_id+"|"+x.user_id;if(rxSeen.has(k))return;rxSeen.add(k);const m=S.reacts[x.photo_id]=S.reacts[x.photo_id]||{};(m[x.emoji]=m[x.emoji]||[]).push(x.user_id)});/* newest reaction per person counts */
     let pr={data:[]};try{pr=await sb.from("item_prices").select("user_id,item_key,price,unit,size,product_id")}catch(x){pr={error:x}}
     if(pr.error){console.error("prices load failed",pr.error);pr={data:[]}}
-    if(!S.catalog){let sp={data:[]};try{sp=await sb.from("store_products").select("id,generic,aliases,title,price,size,unit,category,gpc,ea,x,src").order("id")}catch(x){sp={error:x}}
+    if(!S.catalog){let sp={data:[]};try{sp=await sb.from("store_products").select("id,store,generic,aliases,title,price,reg_price,size,unit,category,gpc,ea,x,src").order("id")}catch(x){sp={error:x}}
       if(sp.error){console.error("catalog load failed",sp.error);sp={data:[]}}
       if((sp.data||[]).length){S.catalog=sp.data.map(catEntry);PIDX=null}}
     S.pricesRaw=pr.data||[];
+    let dl={data:[]};try{dl=await sb.from("store_deals").select("name,brand,price,price_text,sale_story,valid_from,valid_to").gte("valid_to",new Date().toISOString())}catch(x){dl={error:x}}
+    if(dl.error){console.error("deals load failed",dl.error);dl={data:[]}}
+    S.deals=dl.data||[];DIDX=null;
     let sw={data:[]};try{sw=await sb.from("shared_weeks").select("*")}catch(x){sw={error:x}}
     if(sw.error){console.error("shared weeks load failed",sw.error);sw={data:[]}}
     let fr={data:[]};try{fr=await sb.from("friendships").select("*")}catch(x){fr={error:x}}
@@ -573,14 +576,17 @@ const unitLabel=(u,q)=>{u=cu(u);if(!u)return "each";if(q!=null&&q>1+1e-9&&["can"
 
 /* Walmart catalog (store_products table; prices.js is the offline fallback) matched by item name. */
 const num=v=>v==null||v===""?null:Number(v);
-function catEntry(r){return{id:r.id,names:[r.generic,...(r.aliases||[])],generic:r.generic,title:r.title||r.generic,category:r.category||"",p:Number(r.price),s:Number(r.size)||1,u:r.unit||"",src:r.src||"walmart",gpc:num(r.gpc),ea:num(r.ea),x:r.x||{}}}
+function catEntry(r){return{id:r.id,store:r.store||"walmart",names:[r.generic,...(r.aliases||[])],generic:r.generic,title:r.title||r.generic,category:r.category||"",p:Number(r.price),reg:num(r.reg_price),s:Number(r.size)||1,u:r.unit||"",src:r.src||"walmart",gpc:num(r.gpc),ea:num(r.ea),x:r.x||{}}}
+const STORE_NAME={walmart:"Walmart",foodlion:"Food Lion"};
+const storeName=P=>STORE_NAME[P&&P.store]||"Walmart";
 const catalog=()=>S.catalog||window.PRICE_LIST||[];
 const ptitle=P=>P.title||P.names[0];
 const catById=id=>id==null?null:catalog().find(E=>E.id===Number(id))||null;
 const cleanItem=n=>String(n||"").toLowerCase().replace(/\([^)]*\)/g," ").split(",")[0].replace(/\b(optional|fresh|for topping|to taste)\b/g," ").replace(/[^a-zà-ÿ&' -]+/g," ").replace(/\s+/g," ").trim().split(" ").map(singular).join(" ");
-let PIDX=null;
+let PIDX=null,FLIDX=null,DIDX=null;
 function priceEntry(name){
-  if(!PIDX){PIDX=new Map();catalog().forEach(E=>E.names.forEach(n=>{const k=cleanItem(n);if(k&&!PIDX.has(k))PIDX.set(k,E)}))}
+  if(!PIDX){PIDX=new Map();FLIDX=new Map();catalog().forEach(E=>{if(E.store==="foodlion"){if(!FLIDX.has(E.generic))FLIDX.set(E.generic,E);return}
+    E.names.forEach(n=>{const k=cleanItem(n);if(k&&!PIDX.has(k))PIDX.set(k,E)})})}
   const k=cleanItem(name);if(!k)return null;if(PIDX.has(k))return PIDX.get(k);
   let best=null,bl=0;const pad=" "+k+" ";
   for(const[a,E]of PIDX)if(a.length>bl&&pad.includes(" "+a+" ")){best=E;bl=a.length}
@@ -597,15 +603,32 @@ function priceFor(name){
   if(mine&&isFinite(mine.p))return{p:mine.p,s:mine.s>0?mine.s:1,u:cu(mine.u),src:"you",E};
   return E?{p:E.p,s:E.s||1,u:cu(E.u),src:E.src,E,P:E}:null;
 }
+/* The Food Lion product for the same generic item (it borrows the Walmart entry's unit conversions). */
+function flEntry(E){if(!E)return null;if(!PIDX)priceEntry("x");return FLIDX.get(E.generic)||null}
+/* This week's Food Lion ad items that match an item, best (cheapest named price) first. */
+function dealsFor(name){
+  if(!S.deals||!S.deals.length)return[];
+  if(!DIDX){DIDX=new Map();for(const d of S.deals){const E=priceEntry(d.name);if(!E)continue;const a=DIDX.get(E.generic)||[];a.push(d);DIDX.set(E.generic,a)}}
+  const E=priceEntry(name);return E?DIDX.get(E.generic)||[]:[];
+}
 const money=v=>"$"+(Math.round(v*100)/100).toFixed(2);
 const amountText=(q,u)=>fmtQty(q)+(cu(u)?" "+unitLabel(u,q):"");
 const sizeText=pr=>pr.s===1&&!pr.u?"each":amountText(pr.s,pr.u);
 /* Whole packages needed for an amount (1 when the amount is missing or the units don't convert). */
-function costOf(name,q,u){
-  const pr=priceFor(name);if(!pr)return{cost:null,why:"price"};
+function packCost(pr,q,u){
   let packs=1,rough=q==null;
   if(q!=null){const n=convertQty(q,u,pr.u,pr.E);if(n==null)rough=true;else packs=Math.max(1,Math.ceil(n/pr.s-1e-6))}
   return{cost:packs*pr.p,packs,pr,rough};
+}
+/* Cheapest of Walmart and Food Lion for the amount needed, unless the household set its own price. */
+function costOf(name,q,u){
+  const pr=priceFor(name);if(!pr)return{cost:null,why:"price"};
+  const c=packCost(pr,q,u);
+  if(pr.src==="you"||pr.src==="linked"){c.store=pr.src==="linked"?pr.P.store:null;return c}
+  const F=flEntry(pr.E);c.store="walmart";
+  if(F){const f=packCost({p:F.p,s:F.s||1,u:cu(F.u),src:"foodlion",E:pr.E,P:F},q,u);f.store="foodlion";f.alt=c;c.alt=f;
+    const fBetter=f.rough===c.rough||!f.rough?f.cost<c.cost-0.004:false;if(fBetter)return f}
+  return c;
 }
 /* Pantry amounts: how much of a list item is already on the shelf. */
 /* Recipe page tag: what the pantry has for this ingredient at the shown servings. */
@@ -663,8 +686,8 @@ function searchCatalog(q){
 function productPicker(e){
   const cur=priceFor(e.name),list=h("ul",{class:"pick-list"});
   const fill=()=>{const r=searchCatalog(q.value);list.replaceChildren(...(r.length?r.map(P=>h("li",{},h("button",{type:"button",class:"pick-item"+(cur&&cur.P===P?" on":""),onclick:()=>linkProduct(e.name,P)},
-      h("span",{class:"pk-t",text:P.title}),h("span",{class:"pk-p",text:`${money(P.p)} · ${sizeText({s:P.s,u:cu(P.u)})}`})))):[h("li",{class:"pick-none",text:"Nothing found. Try a shorter word."})]))};
-  const q=h("input",{class:"field pick-q",id:"pick-q",type:"search",value:S.pick&&S.pick.q!=null?S.pick.q:cleanItem(e.name),placeholder:"Search Walmart items","aria-label":`Search Walmart items for ${e.name}`,autocomplete:"off",
+      h("span",{class:"pk-t",text:P.title}),h("span",{class:"pk-p",text:`${storeName(P)} · ${money(P.p)} · ${sizeText({s:P.s,u:cu(P.u)})}`})))):[h("li",{class:"pick-none",text:"Nothing found. Try a shorter word."})]))};
+  const q=h("input",{class:"field pick-q",id:"pick-q",type:"search",value:S.pick&&S.pick.q!=null?S.pick.q:cleanItem(e.name),placeholder:"Search Walmart and Food Lion","aria-label":`Search store items for ${e.name}`,autocomplete:"off",
     oninput:()=>{S.pick={k:priceKey(e.name),q:q.value};fill()},onkeydown:ev=>{if(ev.key==="Enter")ev.preventDefault()}});
   fill();
   return h("div",{class:"pick"},q,list);
@@ -688,7 +711,9 @@ function priceEditor(e){
   const size=h("input",{class:"field price-in size-in",type:"text",inputmode:"decimal",value:pr?fmtQty(pr.s):"1",maxlength:"8","aria-label":`Amount in one package of ${e.name}`,autocomplete:"off",onkeydown:keys});
   const sel=unitSelect(units,cur,`Package unit for ${e.name}`,size);
   const estTxt=est?`${money(est.p)} for ${sizeText({s:est.s||1,u:cu(est.u)})}`:"";
-  const note=pr&&pr.src==="you"?(est?`Your price. Walmart: ${estTxt}`:"Your price."):pr&&pr.src==="linked"?`Linked: ${ptitle(pr.P)}`:pr?(pr.src==="walmart"?`Walmart: ${ptitle(pr.P)}`:`Rough estimate: ${ptitle(pr.P)}`):"No price yet. Pick a Walmart item or type a price.";
+  const F=flEntry(est),flTxt=F?`Food Lion: ${money(F.p)} for ${sizeText({s:F.s||1,u:cu(F.u)})}${F.reg>F.p+0.004?" (sale)":""}`:"";
+  const both=[est&&`Walmart: ${estTxt}`,flTxt].filter(Boolean).join(" · ");
+  const note=pr&&pr.src==="you"?(both?`Your price. ${both}`:"Your price."):pr&&pr.src==="linked"?`Linked: ${ptitle(pr.P)} (${storeName(pr.P)})`:pr?(pr.src==="est"?`Rough estimate: ${ptitle(pr.P)}${flTxt?" · "+flTxt:""}`:both):"No price yet. Pick a store item or type a price.";
   const k=priceKey(e.name),picking=S.pick&&S.pick.k===k;
   return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();save()}},
     h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),inp,h("span",{class:"pe-per",text:"for"}),size,sel),
@@ -696,14 +721,31 @@ function priceEditor(e){
       pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},est?"Use best match":"Clear"),
       h("button",{type:"submit",class:"btn small primary"},"Save")),
     h("button",{type:"button",class:"btn small pick-toggle","aria-expanded":picking?"true":"false",onclick:()=>{S.pick=picking?null:{k,q:null};renderShop();const i=document.getElementById("pick-q");if(i)i.focus()}},
-      ico(picking?"x":"search"),picking?"Close Walmart list":"Choose a Walmart item"),
+      ico(picking?"x":"search"),picking?"Close store list":"Choose a store item"),
     picking&&productPicker(e));
+}
+/* Line under an item: which store is cheapest, plus Food Lion's sale price or a cheaper item from this week's ad. */
+function storeLine(e,c){
+  const k=e.cost,P=k&&k.pr&&k.pr.P,st=c!=null&&k.store;
+  const tag=st&&h("span",{class:"store-tag "+st,text:STORE_NAME[st]});
+  let extra=null;
+  if(st==="foodlion"&&P&&P.reg>P.p+0.004)extra=[h("span",{class:"sale-tag",text:"Sale"}),h("span",{class:"nw",text:`was ${money(P.reg)}`})];
+  else if(!e.done){const d=dealsFor(e.name).find(d=>c==null||d.price==null||Number(d.price)<=k.pr.p+0.004);
+    if(d){const txt=d.price_text||(d.price!=null?money(Number(d.price)):"");extra=[h("span",{class:"sale-tag",title:"In this week's Food Lion ad",text:"Ad"}),h("span",{class:"nw",text:txt||"Food Lion ad"}),` ${String(d.name).replace(/^food lion\s+/i,"")}`]}}
+  if(!tag&&!extra)return null;
+  return h("span",{class:"deal-line"},tag,extra);
 }
 /* Totals for the rows on the list: whole packages of what is still needed. */
 function estimate(rows){
-  let total=0,left=0,priced=0,missing=0;
-  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost}
-  return{total,left,priced,missing};
+  let total=0,left=0,priced=0,missing=0;const by={};
+  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost;
+    const st=c.store||"mine";by[st]=(by[st]||0)+c.cost}
+  return{total,left,priced,missing,by};
+}
+function storeSplit(by){
+  const parts=[["walmart","Walmart"],["foodlion","Food Lion"],["mine","Your prices"]].filter(([k])=>by[k]>0.004);
+  if(!parts.length)return null;
+  return h("div",{class:"cost-split"},parts.map(([k,l])=>h("span",{class:"cs-part "+k},h("span",{class:"cs-dot","aria-hidden":"true"}),`${l} ${money(by[k])}`)));
 }
 function renderCost(rows){
   const c=V.cost;c.replaceChildren();c.hidden=!rows.length;if(!rows.length)return;
@@ -713,7 +755,8 @@ function renderCost(rows){
   c.append(h("div",{class:"cost-main"},
     h("div",{class:"cost-label",text:"Estimated cost"}),
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
-    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at Walmart prices unless you changed them."})),toggle);
+    storeSplit(est.by),
+    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at the cheaper store unless you set a price."})),toggle);
 }
 
 /* ---------- views ---------- */
@@ -1234,7 +1277,8 @@ function renderShop(){
         h("span",{class:"item-text"},h("span",{class:"name"},e.name,!e.done&&e.covered&&h("span",{class:"have-tag",text:"in pantry"}),
             !e.done&&part&&h("span",{class:"have-tag",text:`have ${[fmtQty(e.have),e.unit].filter(Boolean).join(" ")}`})),
           h("span",{class:"from"},c!=null&&h("span",{class:"price-tag",title:`${e.cost.packs} × ${sizeText(e.cost.pr)}`,text:money(c)}),
-            c!=null&&h("span",{class:"packs",text:`${e.cost.packs} × ${sizeText(e.cost.pr)} · `}),e.extra?"Added by hand":e.from.join(", "))),
+            c!=null&&h("span",{class:"packs",text:`${e.cost.packs} × ${sizeText(e.cost.pr)} · `}),e.extra?"Added by hand":e.from.join(", ")),
+          !e.covered&&storeLine(e,c)),
         qty&&h("span",{class:"qty",text:qty})),
       S.priceMode?priceBtn(e):e.extra?h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x"))
         :h("button",{type:"button",class:"x","aria-label":`Remove ${e.name} from the list`,onclick:()=>hideItem(e)},ico("x")),open&&priceEditor(e));

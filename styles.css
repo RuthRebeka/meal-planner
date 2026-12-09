@@ -873,3 +873,18 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .pantry-tag.have{color:var(--on-accent);background:var(--herb)}
 .pantry-tag.some{color:var(--olive);background:var(--sage)}
 .pantry-tag.staple{color:var(--muted);background:transparent;border:1px solid var(--line)}
+
+/* ---------- Food Lion: store tags, sale lines, per-store totals (Dec 9) ---------- */
+.store-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;font-weight:700;font-size:.72rem;letter-spacing:.01em;
+  background:color-mix(in srgb,var(--sage) 35%,var(--card));color:var(--herb-deep)}
+.store-tag.foodlion{background:color-mix(in srgb,var(--terra) 18%,var(--card));color:var(--terra-ink)}
+.shop-item.checked .store-tag{opacity:.7}
+.item .deal-line{display:block;font-size:.78rem;line-height:1.5;color:var(--terra-ink);margin-top:1px;overflow-wrap:anywhere}
+.deal-line .store-tag,.deal-line .sale-tag{white-space:nowrap}
+.sale-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--terra-ink);color:#fff;font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em}
+.cost-split{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0;font-size:.86rem;font-weight:600;color:var(--ink)}
+.cs-part{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cs-dot{width:9px;height:9px;border-radius:50%;background:var(--herb);flex:none}
+.cs-part.foodlion .cs-dot{background:var(--terra)}
+.cs-part.mine .cs-dot{background:var(--honey)}
+.deal-line .nw{white-space:nowrap}
