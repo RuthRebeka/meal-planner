@@ -834,3 +834,5 @@ select.field.price-unit{flex:1 1 7em;width:auto;min-width:6em;max-width:11em}
   .cost-card{flex-wrap:wrap}
   .cost-toggle{margin-left:auto}
 }
+input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
+.from .packs{color:var(--muted)}

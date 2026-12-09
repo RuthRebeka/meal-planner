@@ -214,7 +214,7 @@ async function loadAll(){
     let rx={data:[]};try{rx=await sb.from("photo_reactions").select("photo_id,user_id,emoji")}catch(x){rx={error:x}}
     if(rx.error){console.error("reactions load failed",rx.error);rx={data:[]}}
     S.reacts={};(rx.data||[]).forEach(x=>{const m=S.reacts[x.photo_id]=S.reacts[x.photo_id]||{};(m[x.emoji]=m[x.emoji]||[]).push(x.user_id)});
-    let pr={data:[]};try{pr=await sb.from("item_prices").select("user_id,item_key,price,unit")}catch(x){pr={error:x}}
+    let pr={data:[]};try{pr=await sb.from("item_prices").select("user_id,item_key,price,unit,size")}catch(x){pr={error:x}}
     if(pr.error){console.error("prices load failed",pr.error);pr={data:[]}}
     S.pricesRaw=pr.data||[];
     let sw={data:[]};try{sw=await sb.from("shared_weeks").select("*")}catch(x){sw={error:x}}
@@ -239,7 +239,7 @@ async function loadAll(){
     S.houseOwner=S.planUid;S.people=prof.data.map(p=>({id:p.id,household:p.household||null}));S.house=prof.data.filter(p=>(p.household||p.id)===S.planUid).map(p=>p.id);
     S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
     S.extras=ext.data.filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,checked:x.checked}));
-    S.prices=new Map(S.pricesRaw.filter(x=>x.user_id===S.planUid).map(x=>[x.item_key,{p:Number(x.price),u:x.unit||""}]).filter(x=>isFinite(x[1].p)));
+    S.prices=new Map(S.pricesRaw.filter(x=>x.user_id===S.planUid).map(x=>[x.item_key,{p:Number(x.price),s:Number(x.size)||1,u:x.unit||""}]).filter(x=>isFinite(x[1].p)));
     S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,qty:x.qty||""}));
     S.ready=true;S.failed=false;
   }catch(e){S.failed=true;S.errMsg=(e&&(e.message||e.code))||String(e);console.error("loadAll failed",e)}
@@ -398,25 +398,38 @@ async function clearWeek(){
 const pantryKey=n=>(ART.pantryKey?ART.pantryKey(n):ART.normalize(n))||String(n||"").trim().toLowerCase();
 const inPantry=name=>{const k=pantryKey(name);return !!k&&S.pantry.some(p=>pantryKey(p.name)===k)};
 async function addPantry(name,section){
-  name=name.trim();if(!name)return false;
+  const sx=splitExtra(name);name=sx.name;if(!name)return false;
   if(inPantry(name)){toast(`${name} is already in your pantry.`);return false}
-  return mutate(()=>{S.pantry.push({id:"tmp"+Date.now(),name,section})},
-    ()=>sb.from("pantry_items").insert({user_id:S.planUid,name:name.slice(0,120),section}));
+  const qty=sx.q!=null?amountText(sx.q,sx.u):"";
+  return mutate(()=>{S.pantry.push({id:"tmp"+Date.now(),name,section,qty})},
+    ()=>sb.from("pantry_items").insert({user_id:S.planUid,name:name.slice(0,120),section,qty}));
 }
-/* Amount on hand for a pantry item: free text like "2 cans" or "half a bag". */
-function editPantryQty(p){S.panEdit=p.id;renderPantry();const el=document.getElementById("pq-"+p.id);if(el){el.focus();el.select()}}
-async function savePantryQty(p,val){
-  if(S.panEdit!==p.id)return;S.panEdit=null;
-  const qty=String(val||"").trim().slice(0,40);
+/* Pantry amounts use the shopping list's format: a number and a unit, saved as text like "16 oz". */
+function editPantryQty(p){S.panEdit=S.panEdit===p.id?null:p.id;renderPantry();const el=document.getElementById("pq-"+p.id);if(el){el.focus();el.select()}}
+async function savePantryQty(p,num,unit){
+  const t=String(num||"").trim();let qty="";
+  if(t){const q=parseQty(t.replace(",","."));if(q==null||q<0){toast("Type an amount like 2 or 1 1/2");return}qty=amountText(q,unit)}
+  S.panEdit=null;
   if(qty===(p.qty||"")){renderPantry();return}
   await mutate(()=>{p.qty=qty},()=>sb.from("pantry_items").update({qty}).eq("id",p.id));
 }
 function pantryQty(p){
-  if(S.panEdit===p.id)return h("input",{class:"field pan-qty-in",id:"pq-"+p.id,value:p.qty||"",maxlength:"40",placeholder:"e.g. 2 lb","aria-label":`Amount of ${p.name}`,autocomplete:"off",
-    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur()}else if(e.key==="Escape"){S.panEdit=null;renderPantry()}},
-    onblur:e=>savePantryQty(p,e.target.value)});
-  return h("button",{type:"button",class:"qty pan-qty"+(p.qty?"":" empty"),"aria-label":p.qty?`Amount of ${p.name}: ${p.qty}. Tap to change`:`Add amount for ${p.name}`,onclick:()=>editPantryQty(p)},
-    p.qty?p.qty:h("span",{},ico("plus"),"Amount"));
+  const a=parseAmount(p.qty),txt=a?amountText(a.q,a.u):p.qty;
+  return h("button",{type:"button",class:"qty pan-qty"+(p.qty?"":" empty")+(S.panEdit===p.id?" open":""),"aria-expanded":S.panEdit===p.id?"true":"false",
+    "aria-label":p.qty?`Amount of ${p.name}: ${txt}. Tap to change`:`Add amount for ${p.name}`,onclick:()=>editPantryQty(p)},
+    p.qty?txt:h("span",{},ico("plus"),"Amount"));
+}
+function pantryEditor(p){
+  const a=parseAmount(p.qty);
+  const num=h("input",{class:"field price-in",id:"pq-"+p.id,type:"text",inputmode:"decimal",value:a?fmtQty(a.q):"",maxlength:"8",placeholder:"0","aria-label":`Amount of ${p.name}`,autocomplete:"off",
+    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();savePantryQty(p,num.value,sel.value)}else if(e.key==="Escape"){S.panEdit=null;renderPantry()}}});
+  const units=[...AMOUNT_UNITS];const cur=a?a.u:"";if(!units.includes(cur))units.push(cur);
+  const sel=h("select",{class:"field price-unit","aria-label":`Unit for ${p.name}`},units.map(u=>h("option",{value:u,text:u?unitLabel(u,2):"count"})));sel.value=cur;
+  return h("form",{class:"price-edit",onsubmit:e=>{e.preventDefault();savePantryQty(p,num.value,sel.value)}},
+    h("div",{class:"pe-row"},num,sel),
+    h("div",{class:"pe-row pe-actions"},h("span",{class:"pe-note",text:a||!p.qty?"Same units as your shopping list, so amounts add up.":`Was "${p.qty}".`}),
+      p.qty&&h("button",{type:"button",class:"btn small",onclick:()=>savePantryQty(p,"","")},"Clear"),
+      h("button",{type:"submit",class:"btn small primary"},"Save")));
 }
 const removePantry=p=>mutate(()=>{S.pantry=S.pantry.filter(i=>i.id!==p.id)},()=>sb.from("pantry_items").delete().eq("id",p.id));
 
@@ -464,34 +477,50 @@ async function toggleItem(e){
   await mutate(()=>{if(has)S.checks.delete(id);else S.checks.add(id)},
     ()=>has?sb.from("checked_items").delete().match({user_id:S.planUid,week_start:curWs(),item_key:id}):sb.from("checked_items").insert({user_id:S.planUid,week_start:curWs(),item_key:id}));
 }
-/* Checked-off items for the pantry: new items are added with the amount bought; items already
-   on the shelf with an amount get the bought amount added to it (when the units convert). */
-function checkedForPantry(){
-  const seen=new Set(),out=[];
-  const sec=x=>SECTIONS.includes(x)?x:"Other",amt=(q,u)=>q==null?"":[fmtQty(q),u].filter(Boolean).join(" ");
-  const add=(name,section,q,u,extra)=>{
-    const k=pantryKey(name);if(!k||seen.has(k))return;
-    const p=S.pantry.find(x=>pantryKey(x.name)===k);
-    if(!p){seen.add(k);out.push({name:String(name).trim(),section:sec(section),qty:amt(q,u)});return}
-    if(extra||q==null||q<=1e-6)return;
-    const a=parseAmount(p.qty);if(!a)return;
-    const n=convertQty(q,u,a.u,priceEntry(name));if(n==null)return;
-    seen.add(k);out.push({update:p.id,name:p.name,qty:amt(a.q+n,a.u)});
-  };
-  buildList().filter(e=>S.checks.has(ck(e.key))).forEach(e=>add(e.name,e.section,e.hasQty?e.need:null,e.unit));
-  S.extras.filter(x=>x.checked).forEach(x=>{const sx=splitExtra(x.name);add(sx.name,x.section,sx.q,sx.u,true)});
-  return out;
+/* Checked-off items on the shown week's list (recipe items not removed, plus checked hand-added ones). */
+function checkedRows(){
+  const list=buildList().filter(e=>S.checks.has(ck(e.key))).map(e=>({...e,extra:false}));
+  const ex=S.extras.filter(x=>x.checked).map(x=>{const sx=splitExtra(x.name);return{extra:true,id:x.id,name:sx.name,section:x.section,hasQty:sx.q!=null,qty:sx.q||0,need:sx.q,unit:sx.u}});
+  return[...list,...ex];
 }
+/* What was bought: the whole packages when the item has a price, else the amount on the list. */
+function boughtAmount(e){
+  const q=e.hasQty?(e.need>0?e.need:e.qty):null,c=costOf(e.name,q,e.unit);
+  if(c.pr&&!c.rough)return{q:c.packs*c.pr.s,u:c.pr.u};
+  if(c.pr&&q==null)return{q:c.pr.s,u:c.pr.u};
+  return q!=null?{q,u:cu(e.unit)}:null;
+}
+/* Move checked items to the pantry: new items get the amount bought, items already there get it added,
+   and the moved items leave the shopping list (recipe items are hidden for this week, hand-added ones deleted). */
 async function addCheckedToPantry(){
-  const items=checkedForPantry();if(!items.length)return;
-  const fresh=items.filter(it=>!it.update),upd=items.filter(it=>it.update);
-  const ok=await mutate(()=>{fresh.forEach((it,n)=>S.pantry.push({id:"tmp"+Date.now()+n,name:it.name,section:it.section,qty:it.qty}));upd.forEach(it=>{const p=S.pantry.find(x=>x.id===it.update);if(p)p.qty=it.qty})},
-    async()=>{
-      const rs=await Promise.all([fresh.length?sb.from("pantry_items").insert(fresh.map(it=>({user_id:S.planUid,name:it.name.slice(0,120),section:it.section,qty:(it.qty||"").slice(0,40)}))):{error:null},
-        ...upd.map(it=>sb.from("pantry_items").update({qty:it.qty.slice(0,40)}).eq("id",it.update))]);
-      return rs;
-    });
-  if(ok)toast(`Added ${items.length} item${items.length===1?"":"s"} to your pantry.`);
+  const rows=checkedRows();if(!rows.length)return;
+  const by=new Map();
+  for(const e of rows){
+    const k=pantryKey(e.name);if(!k)continue;const b=boughtAmount(e);
+    let o=by.get(k);if(!o){o={name:String(e.name).trim(),section:SECTIONS.includes(e.section)?e.section:"Other",amt:null};by.set(k,o)}
+    if(b){if(!o.amt)o.amt={...b};else{const n=convertQty(b.q,b.u,o.amt.u,priceEntry(e.name));if(n!=null)o.amt.q+=n}}
+  }
+  const fresh=[],upd=[];
+  for(const[k,o]of by){
+    const p=S.pantry.find(x=>pantryKey(x.name)===k);
+    if(!p){fresh.push({name:o.name,section:o.section,qty:o.amt?amountText(o.amt.q,o.amt.u):""});continue}
+    if(!o.amt)continue;
+    const a=parseAmount(p.qty);
+    if(!a){upd.push({id:p.id,qty:amountText(o.amt.q,o.amt.u)});continue}
+    const n=convertQty(o.amt.q,o.amt.u,a.u,priceEntry(o.name));
+    if(n!=null)upd.push({id:p.id,qty:amountText(a.q+n,a.u)});
+  }
+  const hide=rows.filter(e=>!e.extra).map(e=>hideKey(e.key)),gone=rows.filter(e=>e.extra).map(e=>e.id),ws=curWs();
+  const ok=await mutate(()=>{
+      fresh.forEach((it,n)=>S.pantry.push({id:"tmp"+Date.now()+n,...it}));upd.forEach(it=>{const p=S.pantry.find(x=>x.id===it.id);if(p)p.qty=it.qty});
+      hide.forEach(k=>S.checks.add(k));S.extras=S.extras.filter(x=>!gone.includes(x.id));
+    },
+    ()=>Promise.all([
+      fresh.length?sb.from("pantry_items").insert(fresh.map(it=>({user_id:S.planUid,name:it.name.slice(0,120),section:it.section,qty:it.qty.slice(0,40)}))):{error:null},
+      ...upd.map(it=>sb.from("pantry_items").update({qty:it.qty.slice(0,40)}).eq("id",it.id)),
+      hide.length?sb.from("checked_items").upsert(hide.map(k=>({user_id:S.planUid,week_start:ws,item_key:k}))):{error:null},
+      gone.length?sb.from("extra_items").delete().in("id",gone):{error:null}]));
+  if(ok)toast(`Moved ${rows.length} item${rows.length===1?"":"s"} to your pantry.`);
 }
 async function addExtra(name,section){
   name=name.trim();if(!name)return false;
@@ -541,21 +570,22 @@ function priceEntry(name){
   return best;
 }
 const priceKey=n=>String(pantryKey(cleanItem(n)||n)||"").slice(0,120);
-/* The price used for an item: the household's own, else the starting estimate. */
+/* The package price used for an item: the household's own, else the starting estimate.
+   {p: price of one package, s: amount in it, u: its unit}. */
 function priceFor(name){
   const E=priceEntry(name),mine=S.prices&&S.prices.get(priceKey(name));
-  if(mine&&isFinite(mine.p))return{p:mine.p,u:cu(mine.u),src:"you",E};
-  return E?{p:E.p,u:cu(E.u),src:E.src,E}:null;
+  if(mine&&isFinite(mine.p))return{p:mine.p,s:mine.s>0?mine.s:1,u:cu(mine.u),src:"you",E};
+  return E?{p:E.p,s:E.s||1,u:cu(E.u),src:E.src,E}:null;
 }
 const money=v=>"$"+(Math.round(v*100)/100).toFixed(2);
-const perText=pr=>`${money(pr.p)}/${unitLabel(pr.u)}`;
-/* Cost of an amount of an item; why says what is missing when it can't be priced. */
+const amountText=(q,u)=>fmtQty(q)+(cu(u)?" "+unitLabel(u,q):"");
+const sizeText=pr=>pr.s===1&&!pr.u?"each":amountText(pr.s,pr.u);
+/* Whole packages needed for an amount (1 when the amount is missing or the units don't convert). */
 function costOf(name,q,u){
-  const pr=priceFor(name);
-  if(q==null)return{cost:null,why:"amount",pr};
-  if(!pr)return{cost:null,why:"price",pr};
-  const n=convertQty(q,u,pr.u,pr.E);
-  return n==null?{cost:null,why:"unit",pr}:{cost:n*pr.p,pr};
+  const pr=priceFor(name);if(!pr)return{cost:null,why:"price"};
+  let packs=1,rough=q==null;
+  if(q!=null){const n=convertQty(q,u,pr.u,pr.E);if(n==null)rough=true;else packs=Math.max(1,Math.ceil(n/pr.s-1e-6))}
+  return{cost:packs*pr.p,packs,pr,rough};
 }
 /* Pantry amounts: how much of a list item is already on the shelf. */
 function pantryHave(name,unit){
@@ -565,60 +595,62 @@ function pantryHave(name,unit){
   const n=convertQty(a.q,a.u,unit,priceEntry(name));
   return n==null?{all:true,p}:{q:n,p};
 }
-
 function parsePrice(t){
   t=String(t||"").trim().replace(/[^0-9.,]/g,"");if(!t)return null;
   if(t.includes(",")&&!t.includes("."))t=t.replace(",",".");else t=t.replace(/,/g,"");
-  const v=Number(t);return isFinite(v)&&v>=0&&v<100000?Math.round(v*1000)/1000:NaN;
+  const v=Number(t);return isFinite(v)&&v>=0&&v<100000?Math.round(v*100)/100:NaN;
 }
-const PRICE_UNITS=["","lb","oz","kg","g","fl oz","cup","tbsp","tsp","gallon","can","box","bag","pack","jar","bunch","slice","packet","package","clove"];
+const AMOUNT_UNITS=["","lb","oz","kg","g","fl oz","cup","tbsp","tsp","gallon","can","box","bag","pack","jar","bunch","slice","packet","package","clove"];
 function openPriceEdit(e){S.priceEdit=priceKey(e.name);renderShop();const i=document.getElementById("price-in");if(i){i.focus();i.select()}}
-async function savePrice(name,val,unit){
-  const key=priceKey(name),v=parsePrice(val);
+async function savePrice(name,val,size,unit){
+  const key=priceKey(name),v=parsePrice(val),sz=parseQty(String(size||"").trim().replace(",","."));
   if(Number.isNaN(v)||v===null){toast("Type a price like 2.50");return}
+  if(sz==null||!(sz>0)){toast("Type how much is in the package, like 8");return}
   S.priceEdit=null;
-  await mutate(()=>{S.prices.set(key,{p:v,u:cu(unit)})},
-    ()=>sb.from("item_prices").upsert({user_id:S.planUid,item_key:key,price:v,unit:cu(unit),updated_at:new Date().toISOString()},{onConflict:"user_id,item_key"}));
+  await mutate(()=>{S.prices.set(key,{p:v,s:sz,u:cu(unit)})},
+    ()=>sb.from("item_prices").upsert({user_id:S.planUid,item_key:key,price:v,size:Math.round(sz*1000)/1000,unit:cu(unit),updated_at:new Date().toISOString()},{onConflict:"user_id,item_key"}));
 }
 async function resetPrice(name){
   const key=priceKey(name);S.priceEdit=null;
   await mutate(()=>{S.prices.delete(key)},()=>sb.from("item_prices").delete().match({user_id:S.planUid,item_key:key}));
 }
 function priceBtn(e){
-  const pr=priceFor(e.name);
-  return h("button",{type:"button",class:"price-btn"+(pr?"":" empty")+(S.priceEdit===priceKey(e.name)?" open":""),"aria-expanded":S.priceEdit===priceKey(e.name)?"true":"false",
-    "aria-label":pr?`Price of ${e.name}: ${money(pr.p)} per ${unitLabel(pr.u)}. Tap to change`:`Add a price for ${e.name}`,onclick:()=>S.priceEdit===priceKey(e.name)?(S.priceEdit=null,renderShop()):openPriceEdit(e)},
-    pr?[h("span",{class:"pb-p",text:money(pr.p)}),h("span",{class:"pb-u",text:"/"+unitLabel(pr.u)})]:h("span",{},ico("plus"),"Price"));
+  const pr=priceFor(e.name),k=priceKey(e.name),on=S.priceEdit===k;
+  return h("button",{type:"button",class:"price-btn"+(pr?"":" empty")+(on?" open":""),"aria-expanded":on?"true":"false",
+    "aria-label":pr?`Price of ${e.name}: ${money(pr.p)} for ${sizeText(pr)}. Tap to change`:`Add a price for ${e.name}`,onclick:()=>{if(on){S.priceEdit=null;renderShop()}else openPriceEdit(e)}},
+    pr?[h("span",{class:"pb-p",text:money(pr.p)}),h("span",{class:"pb-u",text:sizeText(pr)})]:h("span",{},ico("plus"),"Price"));
 }
 function priceEditor(e){
   const pr=priceFor(e.name),est=priceEntry(e.name);
-  const units=[...PRICE_UNITS];const cur=pr?pr.u:cu(e.unit);if(!units.includes(cur))units.push(cur);
-  const inp=h("input",{class:"field price-in",id:"price-in",type:"text",inputmode:"decimal",value:pr?String(Math.round(pr.p*1000)/1000):"",maxlength:"9",placeholder:"0.00","aria-label":`Price of ${e.name}`,autocomplete:"off",
-    onkeydown:ev=>{if(ev.key==="Enter"){ev.preventDefault();savePrice(e.name,inp.value,sel.value)}else if(ev.key==="Escape"){S.priceEdit=null;renderShop()}}});
-  const sel=h("select",{class:"field price-unit","aria-label":`Price unit for ${e.name}`},units.map(u=>h("option",{value:u,text:unitLabel(u)})));sel.value=cur;
-  const note=pr&&pr.src==="you"?(est?`Your price. Walmart estimate: ${perText({p:est.p,u:est.u})}`:"Your price."):pr?(pr.src==="walmart"?"Walmart estimate":"Rough estimate"):"No estimate yet. Add what you pay.";
-  return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();savePrice(e.name,inp.value,sel.value)}},
-    h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),inp,h("span",{class:"pe-per",text:"per"}),sel),
+  const units=[...AMOUNT_UNITS];const cur=pr?pr.u:cu(e.unit);if(!units.includes(cur))units.push(cur);
+  const save=()=>savePrice(e.name,inp.value,size.value,sel.value);
+  const keys=ev=>{if(ev.key==="Enter"){ev.preventDefault();save()}else if(ev.key==="Escape"){S.priceEdit=null;renderShop()}};
+  const inp=h("input",{class:"field price-in",id:"price-in",type:"text",inputmode:"decimal",value:pr?pr.p.toFixed(2):"",maxlength:"9",placeholder:"0.00","aria-label":`Package price for ${e.name}`,autocomplete:"off",onkeydown:keys});
+  const size=h("input",{class:"field price-in size-in",type:"text",inputmode:"decimal",value:pr?fmtQty(pr.s):"1",maxlength:"8","aria-label":`Amount in one package of ${e.name}`,autocomplete:"off",onkeydown:keys});
+  const sel=h("select",{class:"field price-unit","aria-label":`Package unit for ${e.name}`},units.map(u=>h("option",{value:u,text:u?unitLabel(u,2):"count"})));sel.value=cur;
+  const estTxt=est?`${money(est.p)} for ${sizeText({s:est.s||1,u:cu(est.u)})}`:"";
+  const note=pr&&pr.src==="you"?(est?`Your price. Walmart: ${estTxt}`:"Your price."):pr?(pr.src==="walmart"?"Walmart price":"Rough estimate"):"No price yet. Add what one package costs.";
+  return h("form",{class:"price-edit",onsubmit:ev=>{ev.preventDefault();save()}},
+    h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),inp,h("span",{class:"pe-per",text:"for"}),size,sel),
     h("div",{class:"pe-row pe-actions"},h("span",{class:"pe-note",text:note}),
-      pr&&pr.src==="you"&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},est?"Use estimate":"Clear"),
+      pr&&pr.src==="you"&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},est?"Use Walmart price":"Clear"),
       h("button",{type:"submit",class:"btn small primary"},"Save")));
 }
-/* Totals for the rows on the list (each row already holds the amount still needed). */
+/* Totals for the rows on the list: whole packages of what is still needed. */
 function estimate(rows){
-  let total=0,left=0,priced=0,missing=0,noAmt=0;
-  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){if(c&&c.why==="amount")noAmt++;else missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost}
-  return{total,left,priced,missing,noAmt};
+  let total=0,left=0,priced=0,missing=0;
+  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost}
+  return{total,left,priced,missing};
 }
 function renderCost(rows){
   const c=V.cost;c.replaceChildren();c.hidden=!rows.length;if(!rows.length)return;
   const est=estimate(rows),on=!!S.priceMode;
   const toggle=h("button",{type:"button",class:"btn small cost-toggle"+(on?" primary":""),"aria-pressed":on?"true":"false",onclick:()=>{S.priceMode=!on;S.priceEdit=null;renderShop()}},
     on?ico("check"):ico("pencil"),on?"Done":"Edit prices");
-  const notes=[est.missing&&`${est.missing} without a price`,est.noAmt&&`${est.noAmt} with no amount`].filter(Boolean).join(" · ");
   c.append(h("div",{class:"cost-main"},
     h("div",{class:"cost-label",text:"Estimated cost"}),
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
-    h("div",{class:"cost-miss",text:notes||"Based on Walmart prices and the amounts you need."})),toggle);
+    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at Walmart prices unless you changed them."})),toggle);
 }
 
 /* ---------- views ---------- */
@@ -651,13 +683,13 @@ function buildViews(){
   V.cost=h("div",{class:"cost-card",role:"status","aria-live":"polite",hidden:true});
   V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},tabArt("shop","basket"),V.basketCount);
   V.shopBody=h("div",{class:"shop-body"});
-  V.panName=h("input",{class:"field",id:"pan-name",type:"text",placeholder:"Add an item, like olive oil","aria-label":"Pantry item",maxlength:"120",autocomplete:"off"});
+  V.panName=h("input",{class:"field",id:"pan-name",type:"text",placeholder:"Add an item, like 2 lb rice","aria-label":"Pantry item",maxlength:"120",autocomplete:"off"});
   V.panSec=h("select",{class:"field","aria-label":"Pantry section"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));
   V.panSec.value="Pantry";
   V.panBody=h("div",{class:"shop-body"});
   V.pantryView=h("section",{},
     h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"My Pantry"}),h("div",{class:"sub",id:"pantry-sub"})),tabArt("pantry","pantry","head-illo")),
-    h("p",{class:"hint",text:"What you keep at home. Add amounts like 2 lb or 3 cups and your shopping list only asks for the rest. Add checked items to pantry on the list adds what you bought."}),
+    h("p",{class:"hint",text:"What you keep at home. Give items an amount, like 16 oz, and your shopping list only asks for the rest. Move checked items to pantry on the list adds the packages you bought."}),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addPantry(V.panName.value,V.panSec.value))V.panName.value=""}},
       V.panName,h("button",{type:"submit",class:"btn primary"},ico("plus"),"Add"),V.panSec),
     V.panBody);
@@ -1055,11 +1087,11 @@ function toggleCat(k){
 function renderShop(){
   V.shopWeek.replaceChildren(weekNav());
   V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;
-  {const n=checkedForPantry().length;V.toPantry.hidden=!n;V.toPantry.replaceChildren(ico("package"),`Add checked items to pantry (${n})`)}
+  {const n=checkedRows().length;V.toPantry.hidden=!n;V.toPantry.replaceChildren(ico("package"),`Move checked items to pantry (${n})`)}
   const list=buildList().map(e=>({...e,extra:false,done:S.checks.has(ck(e.key))}));
   const extras=S.extras.map(x=>{const sx=splitExtra(x.name);return{extra:true,id:x.id,name:sx.name,section:SECTIONS.includes(x.section)?x.section:"Other",checked:!!x.checked,done:!!x.checked,from:[],hasQty:sx.q!=null,unit:sx.u,qty:sx.q||0,need:sx.q==null?1:sx.q}});
   const rows=[...list,...extras];
-  rows.forEach(e=>{e.cost=e.covered?null:costOf(e.name,e.hasQty||e.extra?e.need:null,e.unit)});
+  rows.forEach(e=>{e.cost=e.covered?null:costOf(e.name,e.hasQty?e.need:null,e.unit)});
   renderCost(rows);V.shop.classList.toggle("price-mode",!!S.priceMode&&rows.length>0);
   const total=rows.length,doneN=rows.filter(e=>e.done).length,left=total-doneN;
   const pct=total?Math.round(doneN/total*100):0;
@@ -1095,7 +1127,8 @@ function renderShop(){
         ingArt(e.name,e.section),
         h("span",{class:"item-text"},h("span",{class:"name"},e.name,!e.done&&e.covered&&h("span",{class:"have-tag",text:"in pantry"}),
             !e.done&&part&&h("span",{class:"have-tag",text:`have ${[fmtQty(e.have),e.unit].filter(Boolean).join(" ")}`})),
-          h("span",{class:"from"},c!=null&&h("span",{class:"price-tag",text:money(c)}),e.extra?"Added by hand":e.from.join(", "))),
+          h("span",{class:"from"},c!=null&&h("span",{class:"price-tag",title:`${e.cost.packs} × ${sizeText(e.cost.pr)}`,text:money(c)}),
+            c!=null&&h("span",{class:"packs",text:`${e.cost.packs} × ${sizeText(e.cost.pr)} · `}),e.extra?"Added by hand":e.from.join(", "))),
         qty&&h("span",{class:"qty",text:qty})),
       S.priceMode?priceBtn(e):e.extra?h("button",{type:"button",class:"x","aria-label":`Delete ${e.name}`,onclick:()=>mutate(()=>{S.extras=S.extras.filter(i=>i.id!==e.id)},()=>sb.from("extra_items").delete().eq("id",e.id))},ico("x"))
         :h("button",{type:"button",class:"x","aria-label":`Remove ${e.name} from the list`,onclick:()=>hideItem(e)},ico("x")),open&&priceEditor(e));
@@ -1123,7 +1156,7 @@ function renderPantry(){
   const n=S.pantry.length;
   document.getElementById("pantry-sub").textContent=n?`${n} thing${n===1?"":"s"} on hand`:"";
   V.panBody.replaceChildren();
-  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},tabArt("pantry","pantry","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and use Add checked items to pantry."})));return}
+  if(!n){V.panBody.append(h("div",{class:"empty",style:"margin-top:16px"},tabArt("pantry","pantry","empty-art"),h("p",{text:"Your pantry is empty. Add what you keep on hand, or check things off your shopping list and use Move checked items to pantry."})));return}
   for(const sec of SHOP_ORDER){
     const its=S.pantry.filter(p=>(SECTIONS.includes(p.section)?p.section:"Other")===sec).sort((a,b)=>a.name.localeCompare(b.name));
     if(!its.length)continue;
@@ -1132,9 +1165,9 @@ function renderPantry(){
       h("button",{type:"button",class:"cat-head","aria-expanded":open?"true":"false",onclick:()=>togglePanCat(sec)},
         h("span",{class:"cat-ico"},ico(m.icon)),h("span",{class:"cat-name",text:m.label}),h("span",{class:"cat-count",text:String(its.length)}),
         ico("chevron-down","chev")),
-      open&&h("ul",{class:"items"},its.map(p=>h("li",{class:"shop-item"},
+      open&&h("ul",{class:"items"},its.map(p=>h("li",{class:"shop-item"+(S.panEdit===p.id?" editing":"")},
         h("div",{class:"item static"},ingArt(p.name,sec),h("span",{class:"item-text"},h("span",{class:"name",text:p.name})),pantryQty(p)),
-        h("button",{type:"button",class:"x","aria-label":`Remove ${p.name} from pantry`,onclick:()=>removePantry(p)},ico("x")))))));
+        h("button",{type:"button",class:"x","aria-label":`Remove ${p.name} from pantry`,onclick:()=>removePantry(p)},ico("x")),S.panEdit===p.id&&pantryEditor(p))))));
   }
 }
 function renderNav(){
