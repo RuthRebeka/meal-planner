@@ -427,7 +427,7 @@ function pantryEditor(p){
   const num=h("input",{class:"field price-in",id:"pq-"+p.id,type:"text",inputmode:"decimal",value:a?fmtQty(a.q):"",maxlength:"8",placeholder:"0","aria-label":`Amount of ${p.name}`,autocomplete:"off",
     onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();savePantryQty(p,num.value,sel.value)}else if(e.key==="Escape"){S.panEdit=null;renderPantry()}}});
   const units=[...AMOUNT_UNITS];const cur=a?a.u:"";if(!units.includes(cur))units.push(cur);
-  const sel=h("select",{class:"field price-unit","aria-label":`Unit for ${p.name}`},units.map(u=>h("option",{value:u,text:u?unitLabel(u,2):"count"})));sel.value=cur;
+  const sel=unitSelect(units,cur,`Unit for ${p.name}`,num);
   return h("form",{class:"price-edit",onsubmit:e=>{e.preventDefault();savePantryQty(p,num.value,sel.value)}},
     h("div",{class:"pe-row"},num,sel),
     h("div",{class:"pe-row pe-actions"},h("span",{class:"pe-note",text:a||!p.qty?"Same units as your shopping list, so amounts add up.":`Was "${p.qty}".`}),
@@ -534,7 +534,7 @@ async function addExtra(name,section){
 const WT={g:1,kg:1000,oz:28.35,lb:453.6};
 const VOL={ml:1,l:1000,tsp:4.93,tbsp:14.79,cup:236.6,"fl oz":29.57,pint:473,quart:946,gallon:3785};
 const UALIAS={...UNIT,slices:"slice",slice:"slice",sprigs:"sprig",sprig:"sprig",bunches:"bunch",bunch:"bunch",bags:"bag",bag:"bag",boxes:"box",box:"box",packs:"pack",pack:"pack",
-  packages:"package",package:"package",pkg:"package",packets:"packet",packet:"packet",cartons:"carton",carton:"carton",jars:"jar",jar:"jar",heads:"head",head:"head",loaf:"loaf",loaves:"loaf",
+  packages:"package",package:"package",pkg:"package",packets:"packet",packet:"packet",cartons:"carton",carton:"carton",jars:"jar",jar:"jar",bottles:"bottle",bottle:"bottle",btl:"bottle",heads:"head",head:"head",loaf:"loaf",loaves:"loaf",
   "fl oz":"fl oz","fl. oz":"fl oz","fluid ounce":"fl oz","fluid ounces":"fl oz",floz:"fl oz",pints:"pint",pint:"pint",quarts:"quart",quart:"quart",gallons:"gallon",gallon:"gallon",gal:"gallon",
   each:"",ea:"",whole:"",piece:"",pieces:"",pc:"",count:"",ct:""};
 const cu=u=>{u=String(u||"").toLowerCase().trim().replace(/\.$/,"").replace(/\s+/g," ");return u in UALIAS?UALIAS[u]:u};
@@ -560,7 +560,8 @@ function parseAmount(t){
 }
 /* Hand-added items may start with an amount: "2 lb chicken". */
 function splitExtra(name){const a=parseAmount(name);return a&&a.rest?{q:a.q,u:a.u,name:a.rest}:{q:null,u:"",name:String(name||"").trim()}}
-const unitLabel=(u,q)=>{u=cu(u);if(!u)return "each";if(q!=null&&q!==1&&["can","box","bag","pack","jar","bunch","slice","sprig","packet","package","carton","head","loaf","cup","clove"].includes(u))return u==="box"?"boxes":u==="bunch"?"bunches":u==="loaf"?"loaves":u+"s";return u};
+/* Plural only above one: "1 can", "½ can", "2 cans". */
+const unitLabel=(u,q)=>{u=cu(u);if(!u)return "each";if(q!=null&&q>1+1e-9&&["can","box","bag","pack","jar","bottle","bunch","slice","sprig","packet","package","carton","head","loaf","cup","clove","pint","quart","gallon"].includes(u))return u==="box"?"boxes":u==="bunch"?"bunches":u==="loaf"?"loaves":u+"s";return u};
 
 /* Walmart catalog (store_products table; prices.js is the offline fallback) matched by item name. */
 const num=v=>v==null||v===""?null:Number(v);
@@ -609,7 +610,13 @@ function parsePrice(t){
   if(t.includes(",")&&!t.includes("."))t=t.replace(",",".");else t=t.replace(/,/g,"");
   const v=Number(t);return isFinite(v)&&v>=0&&v<100000?Math.round(v*100)/100:NaN;
 }
-const AMOUNT_UNITS=["","lb","oz","kg","g","fl oz","cup","tbsp","tsp","gallon","can","box","bag","pack","jar","bunch","slice","packet","package","clove"];
+const AMOUNT_UNITS=["","lb","oz","kg","g","fl oz","cup","tbsp","tsp","gallon","can","box","bag","pack","jar","bottle","bunch","slice","packet","package","clove"];
+/* Unit dropdown labels follow the number typed beside them. */
+function unitSelect(units,cur,label,qIn){
+  const sel=h("select",{class:"field price-unit","aria-label":label},units.map(u=>h("option",{value:u})));sel.value=cur;
+  const fit=()=>{const q=parseQty(String(qIn.value||"").trim().replace(",","."));[...sel.options].forEach(o=>o.textContent=o.value?unitLabel(o.value,q==null?2:q):"count")};
+  fit();qIn.addEventListener("input",fit);return sel;
+}
 function openPriceEdit(e){S.priceEdit=priceKey(e.name);renderShop();const i=document.getElementById("price-in");if(i){i.focus();i.select()}}
 async function savePrice(name,val,size,unit){
   const key=priceKey(name),v=parsePrice(val),sz=parseQty(String(size||"").trim().replace(",","."));
@@ -662,7 +669,7 @@ function priceEditor(e){
   const keys=ev=>{if(ev.key==="Enter"){ev.preventDefault();save()}else if(ev.key==="Escape"){S.priceEdit=null;renderShop()}};
   const inp=h("input",{class:"field price-in",id:"price-in",type:"text",inputmode:"decimal",value:pr?pr.p.toFixed(2):"",maxlength:"9",placeholder:"0.00","aria-label":`Package price for ${e.name}`,autocomplete:"off",onkeydown:keys});
   const size=h("input",{class:"field price-in size-in",type:"text",inputmode:"decimal",value:pr?fmtQty(pr.s):"1",maxlength:"8","aria-label":`Amount in one package of ${e.name}`,autocomplete:"off",onkeydown:keys});
-  const sel=h("select",{class:"field price-unit","aria-label":`Package unit for ${e.name}`},units.map(u=>h("option",{value:u,text:u?unitLabel(u,2):"count"})));sel.value=cur;
+  const sel=unitSelect(units,cur,`Package unit for ${e.name}`,size);
   const estTxt=est?`${money(est.p)} for ${sizeText({s:est.s||1,u:cu(est.u)})}`:"";
   const note=pr&&pr.src==="you"?(est?`Your price. Walmart: ${estTxt}`:"Your price."):pr&&pr.src==="linked"?`Linked: ${ptitle(pr.P)}`:pr?(pr.src==="walmart"?`Walmart: ${ptitle(pr.P)}`:`Rough estimate: ${ptitle(pr.P)}`):"No price yet. Pick a Walmart item or type a price.";
   const k=priceKey(e.name),picking=S.pick&&S.pick.k===k;
