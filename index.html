@@ -211,9 +211,9 @@ async function loadAll(){
     if(pan.error){console.error("pantry load failed",pan.error);pan={data:[]}}
     let ph={data:[]};try{ph=await sb.from("recipe_photos").select("*").order("created_at")}catch(x){ph={error:x}}
     if(ph.error){console.error("photos load failed",ph.error);ph={data:[]}}
-    let rx={data:[]};try{rx=await sb.from("photo_reactions").select("photo_id,user_id,emoji")}catch(x){rx={error:x}}
+    let rx={data:[]};try{rx=await sb.from("photo_reactions").select("photo_id,user_id,emoji,created_at").order("created_at",{ascending:false})}catch(x){rx={error:x}}
     if(rx.error){console.error("reactions load failed",rx.error);rx={data:[]}}
-    S.reacts={};(rx.data||[]).forEach(x=>{const m=S.reacts[x.photo_id]=S.reacts[x.photo_id]||{};(m[x.emoji]=m[x.emoji]||[]).push(x.user_id)});
+    S.reacts={};const rxSeen=new Set();(rx.data||[]).forEach(x=>{const k=x.photo_id+"|"+x.user_id;if(rxSeen.has(k))return;rxSeen.add(k);const m=S.reacts[x.photo_id]=S.reacts[x.photo_id]||{};(m[x.emoji]=m[x.emoji]||[]).push(x.user_id)});/* newest reaction per person counts */
     let pr={data:[]};try{pr=await sb.from("item_prices").select("user_id,item_key,price,unit,size,product_id")}catch(x){pr={error:x}}
     if(pr.error){console.error("prices load failed",pr.error);pr={data:[]}}
     if(!S.catalog){let sp={data:[]};try{sp=await sb.from("store_products").select("id,generic,aliases,title,price,size,unit,category,gpc,ea,x,src").order("id")}catch(x){sp={error:x}}
@@ -1419,7 +1419,7 @@ function photoSection(r){
       (p.user===S.me||S.isAdmin)&&h("button",{type:"button",class:"photo-x","aria-label":"Remove this photo",onclick:()=>deleteRecipePhoto(r,p)},ico("x")))))
     :h("p",{class:"hint",text:"Made this? Add a photo of how it turned out. You, your household and your friends see these."}));
 }
-/* Emoji reactions on photos: one of each per person, visible to whoever can see the photo. */
+/* Emoji reactions on photos: one per person per photo, visible to whoever can see the photo. */
 const REACTS=[["thumbs","\u{1F44D}","Thumbs up"],["heart","\u2764\uFE0F","Love it"],["yum","\u{1F60B}","Looks yummy"],["fire","\u{1F525}","Fire"],["clap","\u{1F44F}","Well done"]];
 function reactBar(rid,p,full){
   const m=(S.reacts&&S.reacts[p.id])||{};
@@ -1428,23 +1428,25 @@ function reactBar(rid,p,full){
     const who=m[k]||[],mine=who.includes(S.me),n=who.length;
     const names=who.map(nameOf).filter(Boolean).join(", ");
     return h("button",{type:"button",class:"react"+(mine?" on":""),"aria-pressed":mine?"true":"false",
-      "aria-label":label+(n?", "+n+(names?" ("+names+")":""):"")+(mine?". Tap to remove yours":""),title:names||label,
+      "aria-label":label+(n?", "+n+(names?" ("+names+")":""):"")+(mine?". Your reaction, tap to remove":""),title:names||label,
       onclick:e=>{e.stopPropagation();toggleReact(rid,p,k)}},h("span",{class:"emo","aria-hidden":"true",text:e}),n?h("span",{class:"n",text:String(n)}):null)});
   if(!full)chips.push(h("button",{type:"button",class:"react add","aria-label":"Add a reaction",title:"React",onclick:e=>{e.stopPropagation();openLightbox(rid,p.id)}},ico("smile-plus")));
   return h("div",{class:"react-bar"+(full?" full":"")},chips);
 }
 async function toggleReact(rid,p,k){
   if(!S.me)return;
-  const key=p.id+"|"+k;S.reactBusy=S.reactBusy||new Set();if(S.reactBusy.has(key))return;S.reactBusy.add(key);
-  const m=S.reacts[p.id]=S.reacts[p.id]||{},who=m[k]=m[k]||[],mine=who.includes(S.me);
-  if(mine)m[k]=who.filter(u=>u!==S.me);else who.push(S.me);
+  /* one reaction per person per photo: tapping a new one replaces yours, tapping yours again removes it */
+  const key=p.id;S.reactBusy=S.reactBusy||new Set();if(S.reactBusy.has(key))return;S.reactBusy.add(key);
+  const m=S.reacts[p.id]=S.reacts[p.id]||{};
+  const prev=Object.keys(m).find(e=>(m[e]||[]).includes(S.me))||null,removing=prev===k;
+  const snap=JSON.stringify(m);
+  Object.keys(m).forEach(e=>{m[e]=(m[e]||[]).filter(u=>u!==S.me)});
+  if(!removing)(m[k]=m[k]||[]).push(S.me);
   rerenderPhotos(rid);
-  let res;try{res=mine?await sb.from("photo_reactions").delete().eq("photo_id",p.id).eq("user_id",S.me).eq("emoji",k):await sb.from("photo_reactions").insert({photo_id:p.id,user_id:S.me,emoji:k})}catch(x){res={error:x}}
+  let res;try{res=await sb.from("photo_reactions").delete().eq("photo_id",p.id).eq("user_id",S.me);
+    if(!res.error&&!removing)res=await sb.from("photo_reactions").insert({photo_id:p.id,user_id:S.me,emoji:k})}catch(x){res={error:x}}
   S.reactBusy.delete(key);
-  if(res&&res.error&&!(res.error.code==="23505")){
-    const w=m[k]||[];m[k]=mine?(w.includes(S.me)?w:w.concat(S.me)):w.filter(u=>u!==S.me);
-    rerenderPhotos(rid);toast("Could not save your reaction.");
-  }
+  if(res&&res.error){S.reacts[p.id]=JSON.parse(snap);rerenderPhotos(rid);toast("Could not save your reaction.")}
 }
 function rerenderPhotos(rid){if(S.overlay==="detail"&&S.detail===rid)renderDetail();if(LB)renderLightbox()}
 /* Lightbox: tap a photo to see it big. Close with the x, a tap outside, Escape or the back button; swipe or arrows for the next photo. */
