@@ -58,7 +58,7 @@ const DAYS=["Any day","Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>';
 const UNIT={tablespoon:"tbsp",tablespoons:"tbsp",tbsp:"tbsp",tbs:"tbsp",teaspoon:"tsp",teaspoons:"tsp",tsp:"tsp",cup:"cup",cups:"cup",ounce:"oz",ounces:"oz",oz:"oz",pound:"lb",pounds:"lb",lb:"lb",lbs:"lb",gram:"g",grams:"g",g:"g",kilogram:"kg",kilograms:"kg",kg:"kg",milliliter:"ml",milliliters:"ml",ml:"ml",liter:"l",liters:"l",l:"l",clove:"clove",cloves:"clove",can:"can",cans:"can"};
 
-const S={pantry:[],skipHave:false,me:null,myName:"",isAdmin:false,ownerUid:null,planUid:null,admins:[],pickDay:0,pickQ:"",servings:null,tab:"week",sort:"mine",q:"",tag:"",hidePantry:false,hideDone:false,collapsed:new Set(),panCollapsed:new Set(),
+const S={pantry:[],skipHave:false,me:null,myName:"",isAdmin:false,ownerUid:null,planUid:null,admins:[],pickDay:0,pickQ:"",servings:null,tab:"week",sort:"pantry",q:"",tag:"",hidePantry:false,hideDone:false,collapsed:new Set(),panCollapsed:new Set(),
   recipes:[],byId:{},rmap:{},plan:[],suggest:[],checks:new Set(),extras:[],names:{},
   ready:false,failed:false,overlay:null,detail:null,confirmClear:0};
 const V={};
@@ -1232,10 +1232,10 @@ function renderPick(){
 
 function syncSortOptions(){
   const others=allRaters().filter(i=>i!==S.me);
-  const opts=[["mine","My rating"],["avg","Average rating"],...others.map(i=>["u:"+i,nameOf(i)+"'s rating"]),["cheap","Cheapest to make"],["title","A to Z"],["new","Newest"]];
+  const opts=[["pantry","Most in pantry"],["mine","My rating"],["avg","Average rating"],...others.map(i=>["u:"+i,nameOf(i)+"'s rating"]),["cheap","Cheapest to make"],["title","A to Z"],["new","Newest"]];
   const sig=JSON.stringify(opts);
   if(V.sort.dataset.sig!==sig){V.sort.dataset.sig=sig;V.sort.replaceChildren(...opts.map(([v,l])=>h("option",{value:v,text:l})))}
-  if(!opts.some(o=>o[0]===S.sort))S.sort="mine";
+  if(!opts.some(o=>o[0]===S.sort))S.sort="pantry";
   V.sort.value=S.sort;
 }
 function sortVal(r){
@@ -1292,6 +1292,8 @@ function renderRecipes(){
   let rs=S.recipes.filter(r=>(!S.tag||(r.tags||[]).includes(S.tag))&&(!q||r.title.toLowerCase().includes(q)||(r.tags||[]).some(t=>t.includes(q))||(r.ingredients||[]).some(i=>String(i.name).toLowerCase().includes(q))));
   const cm=S.sort==="cheap"?new Map(rs.map(r=>[r.id,recipeCost(r)])):null;
   if(cm)rs.sort((a,b)=>{const x=cm.get(a.id),y=cm.get(b.id);return(x.total-y.total)||(x.missing-y.missing)||a.title.localeCompare(b.title)});
+  // Most in pantry: most ingredients on hand, then the bigger share of the recipe, then ratings.
+  else if(S.sort==="pantry")rs.sort((a,b)=>{const x=pm.get(a.id),y=pm.get(b.id);return(y.have-x.have)||((y.total?y.have/y.total:0)-(x.total?x.have/x.total:0))||(ratingsFor(b.id).avg-ratingsFor(a.id).avg)||a.title.localeCompare(b.title)});
   else if(S.sort==="title")rs.sort((a,b)=>a.title.localeCompare(b.title));
   else if(S.sort==="new")rs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   else rs.sort((a,b)=>(sortVal(b)-sortVal(a))||(ratingsFor(b.id).avg-ratingsFor(a.id).avg)||a.title.localeCompare(b.title));
