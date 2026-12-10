@@ -993,3 +993,14 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .import-row .btn[disabled]{opacity:.7;cursor:progress}
 .import-ok{font-size:var(--fs-sm);color:var(--herb-deep);font-weight:600}
 .import-err{margin:8px 0 0;font-size:var(--fs-sm);color:var(--danger);font-weight:600}
+/* ===== Ruth's art replaces the old flat icons (Dec 10) ===== */
+img.illo-art{object-fit:contain;display:block}
+.landing-art{gap:14px;align-items:center;padding:12px 22px}
+.landing-art .illo{width:64px;height:64px}
+.landing-art .illo:nth-child(2){width:84px;height:84px}
+.empty-art{width:72px;height:72px}
+.plate img.illo-art{width:72%;height:72%}
+@media (max-width:360px){.landing-art{gap:8px;padding:10px 16px}.landing-art .illo{width:54px;height:54px}.landing-art .illo:nth-child(2){width:70px;height:70px}}
+.cat-ico.has-art img{width:30px;height:30px;object-fit:contain}
+.plate img.illo-utensils{width:58%;height:58%;opacity:.85}
+.thumb.ph img.illo-utensils{opacity:.85}

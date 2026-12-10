@@ -137,7 +137,14 @@ ILLO.cupboard='<rect class="il-wood" x="7" y="6" width="50" height="52" rx="6"/>
 ILLO.sparkle='<path class="il-honey" d="M32 4l5 18 18 5-18 5-5 18-5-18-18-5 18-5z"/>';
 const svgEl=(inner,vb,cls)=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox",vb);s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");s.setAttribute("class",cls);s.innerHTML=inner;return s};
 const ico=(name,cls)=>svgEl(ICONS[name]||"","0 0 24 24","ico"+(cls?" "+cls:""));
-const illo=(name,cls)=>svgEl(ILLO[name]||"","0 0 64 64","illo"+(cls?" "+cls:""));
+/* Ruth's paintings stand in for the old flat drawings (sign-in card, empty states, recipes without a picture). */
+const ILLO_ART={tomato:"images/art/ing-tomato.png",bowl:"images/butternut-squash-soup.png",sprig:"images/art/ing-basil.png",utensils:"images/art/app-icon-utensils.png"};
+const illoSvg=(name,cls)=>svgEl(ILLO[name]||ILLO.bowl,"0 0 64 64","illo"+(cls?" "+cls:""));
+const illo=(name,cls)=>{
+  const src=ILLO_ART[name];if(!src)return illoSvg(name,cls);
+  const im=document.createElement("img");im.src=src;im.alt="";im.setAttribute("aria-hidden","true");im.decoding="async";
+  im.className="illo illo-art illo-"+name+(cls?" "+cls:"");im.onerror=()=>im.replaceWith(illoSvg(name,cls));return im;
+};
 const ILLO_NAMES=["bowl","tomato","sprig"];
 /* A tab's illustration from art.js (used outside the nav too), falling back to the inline drawing. */
 function tabArt(tab,fallbackName,cls){
@@ -146,7 +153,7 @@ function tabArt(tab,fallbackName,cls){
   const im=h("img",{src,alt:"",class:"illo art-img"+(cls?" "+cls:"")});im.onerror=()=>im.replaceWith(fb());return im;
 }
 const hashId=id=>[...String(id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
-const illoFor=id=>ILLO_NAMES[hashId(id)%ILLO_NAMES.length];
+const illoFor=id=>"utensils";
 /* A recipe's picture: its image (never cropped, never stretched) or a plate with a small illustration, on a soft tinted ground. */
 /* Recipe pictures are illustrations only (images/...); people's photos live in the photo section of each recipe. */
 const artSrc=r=>{const s=imgSrc(r.image);return s&&!isPhoto(s)?s:""};
@@ -156,10 +163,19 @@ function artBox(r,cls){
   else box.append(h("div",{class:"plate","aria-hidden":"true"},illo(illoFor(r.id))));
   return box;
 }
+/* Aisle picture: Ruth's art from art.js, the flat icon only if the image fails. */
+function catIco(sec){
+  const m=SHOP_META[sec]||SHOP_META.Other,src=typeof ART!=="undefined"&&ART.categorySrc(sec);
+  if(!src)return h("span",{class:"cat-ico"},ico(m.icon));
+  const box=h("span",{class:"cat-ico has-art"}),im=h("img",{src,alt:"",loading:"lazy",decoding:"async"});
+  im.onerror=()=>{box.classList.remove("has-art");box.replaceChildren(ico(m.icon))};box.append(im);return box;
+}
 /* Ingredient picture from the registry (art.js); a tidy aisle icon stands in until the art exists. */
 function ingArt(name,section){
   const holder=h("span",{class:"ing-art","aria-hidden":"true"});
-  const place=()=>holder.replaceChildren(ico((SHOP_META[section]||SHOP_META.Other).icon));
+  const place=()=>{const c=typeof ART!=="undefined"&&ART.categorySrc(SECTIONS.includes(section)?section:"Other");
+    if(c){holder.classList.add("aisle-art");const im=h("img",{src:c,alt:"",loading:"lazy",decoding:"async"});im.onerror=()=>{holder.classList.remove("aisle-art");holder.replaceChildren(ico((SHOP_META[section]||SHOP_META.Other).icon))};holder.replaceChildren(im)}
+    else holder.replaceChildren(ico((SHOP_META[section]||SHOP_META.Other).icon))};
   const src=ART.ingredientSrc(name);
   if(src){const im=h("img",{src,alt:"",loading:"lazy",decoding:"async"});im.onerror=place;holder.append(im)}else place();
   return holder;
@@ -1472,7 +1488,7 @@ function renderShop(){
     const m=SHOP_META[sec],open=!S.collapsed.has(sec),leftHere=all.filter(e=>!e.done).length;
     V.shopBody.append(h("section",{class:"shop-cat"},
       h("button",{type:"button",class:"cat-head","aria-expanded":open?"true":"false",onclick:()=>toggleCat(sec)},
-        h("span",{class:"cat-ico"},ico(m.icon)),
+        catIco(sec),
         h("span",{class:"cat-name",text:m.label}),
         h("span",{class:"cat-count"+(leftHere?"":" all-done"),text:leftHere?`${leftHere} left`:"Done"}),
         ico("chevron-down","chev")),
@@ -1491,7 +1507,7 @@ function renderPantry(){
     const m=SHOP_META[sec],open=!S.panCollapsed.has(sec);
     V.panBody.append(h("section",{class:"shop-cat"},
       h("button",{type:"button",class:"cat-head","aria-expanded":open?"true":"false",onclick:()=>togglePanCat(sec)},
-        h("span",{class:"cat-ico"},ico(m.icon)),h("span",{class:"cat-name",text:m.label}),h("span",{class:"cat-count",text:String(its.length)}),
+        catIco(sec),h("span",{class:"cat-name",text:m.label}),h("span",{class:"cat-count",text:String(its.length)}),
         ico("chevron-down","chev")),
       open&&h("ul",{class:"items"},its.map(p=>h("li",{class:"shop-item"+(S.panEdit===p.id?" editing":"")},
         h("div",{class:"item static"},ingArt(p.name,sec),h("span",{class:"item-text"},h("span",{class:"name",text:p.name})),pantryQty(p)),

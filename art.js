@@ -181,14 +181,14 @@ const ART = {
 
   /* grocery aisle pictures, keyed by the saved section name */
   categories: {
-    "Meat & Seafood": { file: null },
-    "Produce":        { file: null },
-    "Dairy & Eggs":   { file: null },
-    "Bakery":         { file: null },
-    "Pantry":         { file: null },
-    "Spices":         { file: null },
-    "Frozen":         { file: null },
-    "Other":          { file: null }
+    "Meat & Seafood": { file: "ing-beef.png" },
+    "Produce":        { file: "ing-apple.png" },
+    "Dairy & Eggs":   { file: "ing-milk.png" },
+    "Bakery":         { file: "ing-sandwich-bread.png" },
+    "Pantry":         { file: "ing-flour.png" },
+    "Spices":         { file: "ing-paprika.png" },
+    "Frozen":         { file: "ing-frozen-pizza.png" },
+    "Other":          { file: "nav-shop-grocery-bag.png" }
   },
 
   /* bottom navigation pictures, keyed by tab name */
