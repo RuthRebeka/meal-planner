@@ -860,7 +860,7 @@ function renderCost(rows){
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
     storeSplit(est.by),
     oneStore()&&est.off>0&&h("div",{class:"cost-miss cost-off",text:`${est.off} item${est.off===1?"":"s"} estimated (no ${STORE_NAME[oneStore()]} price yet)`}),
-    h("div",{class:"cost-miss",text:(est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price.`:oneStore()?`Whole packages at ${STORE_NAME[oneStore()]}, unless you set a price.`:"Whole packages, at the cheapest store unless you set a price.")+" Tap a price, amount or name to change it."})));
+    est.missing>0&&h("div",{class:"cost-miss",text:`${est.missing} item${est.missing===1?"":"s"} without a price`})));
 }
 
 /* ---------- views ---------- */
