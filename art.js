@@ -18,7 +18,7 @@ const ART = {
   /* grocery and ingredient pictures, keyed by the normalised main name */
   ingredients: {
     "green onion": { file: "ing-green-onion.png", aliases: ["scallion", "spring onion"], keepWords: true },
-    onion:      { file: "ing-onion.png", aliases: ["shallot", "onion powder", "dried minced onion", "onion salt"] },
+    onion:      { file: "ing-onion.png", aliases: ["onion powder", "dried minced onion", "onion salt"] },
     "red onion": { file: "ing-red-onion.png", aliases: ["purple onion"], keepWords: true },
     garlic:     { file: "ing-garlic.png", aliases: ["garlic clove", "garlic powder", "granulated garlic", "garlic salt"] },
     tomato:     { file: "ing-tomato.png", aliases: ["roma tomato"] },
@@ -178,7 +178,14 @@ const ART = {
     mussel:     { file: "ing-mussel.png", aliases: ["frozen mussels", "mussels"] },
     "garam masala": { file: "ing-garam-masala.png", aliases: [] },
     "poppy seed": { file: "ing-poppy-seed.png", aliases: [] },
-    spice:      { file: null, aliases: ["seasoning", "italian seasoning", "celery salt"] }
+    shallot:    { file: "ing-shallot.png", aliases: ["french shallot", "shallots"] },
+    "butternut squash": { file: "ing-butternut-squash.png", aliases: ["butternut"], keepWords: true },
+    "coconut milk": { file: "ing-coconut-milk.png", aliases: ["coconut cream", "light coconut milk", "canned coconut milk"], keepWords: true },
+    water:      { file: "ing-water.png", aliases: ["bottled water", "spring water", "sparkling water", "seltzer", "club soda"] },
+    "tonic water": { file: "ing-tonic-water.png", aliases: ["tonic"], keepWords: true },
+    "italian seasoning": { file: "ing-italian-seasoning.png", aliases: ["italian herbs", "italian herb seasoning", "herbes de provence"], keepWords: true },
+    "old bay":  { file: "ing-old-bay.png", aliases: ["old bay seasoning", "chesapeake seasoning", "chesapeake bay seasoning", "seafood seasoning", "crab boil seasoning"], keepWords: true },
+    spice:      { file: null, aliases: ["seasoning", "celery salt"] }
   },
 
   /* grocery aisle pictures, keyed by the saved section name */
@@ -234,6 +241,7 @@ const ART = {
   const keepPhrases = [];
   for (const [key, v] of Object.entries(ART.ingredients)) if (v.keepWords)
     [key, ...(v.aliases || [])].forEach(p => keepPhrases.push([" " + words(p).join(" ") + " ", key]));
+  keepPhrases.sort((a, b) => b[0].length - a[0].length);  /* longest first, so "butternut squash" beats plain "squash" */
   ART.keyFor = function (name) {
     const raw = " " + words(name).join(" ") + " ";
     for (const [p, key] of keepPhrases) if (raw.includes(p)) return key;
