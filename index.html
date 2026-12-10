@@ -841,11 +841,23 @@ function storeLine(e,c){
   return h("span",{class:"deal-line"},tag,extra);
 }
 /* Totals for the rows on the list: whole packages of what is still needed. */
+/* NC sales tax, Mount Airy (Surry County), checked Dec 10 2026 on ncdor.gov: groceries 2% (local only, no state tax);
+   everything else (paper goods, cleaning, soda...) the full 7% (4.75% state + 2.25% county). */
+const TAX_FOOD=0.02,TAX_GENERAL=0.07;
+const NONFOOD_RE=/\b(cleaner|bleach|soap|detergent|dishwasher|pod|wipe|wipes|foil|plastic wrap|parchment|paper|plate|napkin|towel|toilet|tissue|trash|garbage|sandwich bag|zip|sponge|battery|batteries|shampoo|toothpaste|deodorant|lotion|diaper|candle|lighter|trash bags?|storage bags?|freezer bags?)\b/;
+const SODA_RE=/\b(soda|cola|coke|pepsi|sprite|ginger ale|root beer|tonic|energy drink|sweet tea|lemonade|candy|gum)\b/;
+function taxRate(e){
+  const n=String(e.name||"").toLowerCase();
+  if(NONFOOD_RE.test(n)||SODA_RE.test(n))return TAX_GENERAL;
+  if(e.section==="Other"&&!/\b(water|juice|milk|coffee|tea)\b/.test(n))return TAX_GENERAL;
+  return TAX_FOOD;
+}
 function estimate(rows){
-  let total=0,left=0,priced=0,missing=0,off=0;const by={};
-  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost;
+  let total=0,left=0,priced=0,missing=0,off=0,tax=0,taxLeft=0;const by={};
+  for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;
+    const t=c.cost*taxRate(e);tax+=t;if(!e.done){left+=c.cost;taxLeft+=t}
     if(c.off)off++;const st=c.off?"est":c.store||"mine";by[st]=(by[st]||0)+c.cost}
-  return{total,left,priced,missing,by,off};
+  return{total,left,priced,missing,by,off,tax,taxLeft};
 }
 function storeSplit(by){
   const parts=[...Object.entries(STORE_NAME),["est","Estimated"],["mine","Your prices"]].filter(([k])=>by[k]>0.004);
@@ -857,7 +869,8 @@ function renderCost(rows){
   const est=estimate(rows);
   c.append(h("div",{class:"cost-main"},
     h("div",{class:"cost-label",text:"Estimated cost"}),
-    h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
+    h("div",{class:"cost-total"},h("strong",{text:money(est.total+est.tax)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left+est.taxLeft)} left`})),
+    est.tax>0.004&&h("div",{class:"cost-tax",title:"NC sales tax: 2% on groceries, 7% on other items (Surry County)",text:`${money(est.total)} + ${money(est.tax)} NC tax`}),
     storeSplit(est.by),
     oneStore()&&est.off>0&&h("div",{class:"cost-miss cost-off",text:`${est.off} item${est.off===1?"":"s"} estimated (no ${STORE_NAME[oneStore()]} price yet)`}),
     est.missing>0&&h("div",{class:"cost-miss",text:`${est.missing} item${est.missing===1?"":"s"} without a price`})));
