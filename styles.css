@@ -1006,3 +1006,8 @@ img.illo-art{object-fit:contain;display:block}
 .thumb.ph img.illo-utensils{opacity:.85}
 .import-row .photo-pick{min-height:44px;cursor:pointer}
 .import-row .photo-pick.busy{opacity:.7;cursor:progress}
+/* Shop at sits first in the Skip pantry / Hide completed row */
+.shop-controls{align-items:center}
+.shop-controls .store-pick{margin:0;gap:8px;font-size:.92rem}
+.shop-controls .store-pick label{font-family:inherit;font-weight:600}
+.shop-controls .store-pick select{flex:0 1 auto;width:auto;max-width:190px;min-height:44px;padding-top:6px;padding-bottom:6px}

@@ -860,8 +860,7 @@ function renderCost(rows){
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
     storeSplit(est.by),
     oneStore()&&est.off>0&&h("div",{class:"cost-miss cost-off",text:`${est.off} item${est.off===1?"":"s"} estimated (no ${STORE_NAME[oneStore()]} price yet)`}),
-    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:oneStore()?`Whole packages at ${STORE_NAME[oneStore()]}, unless you set a price.`:"Whole packages, at the cheapest store unless you set a price."}),
-    h("div",{class:"cost-miss",text:"Tap a price, amount or name to change it."})));
+    h("div",{class:"cost-miss",text:(est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price.`:oneStore()?`Whole packages at ${STORE_NAME[oneStore()]}, unless you set a price.`:"Whole packages, at the cheapest store unless you set a price.")+" Tap a price, amount or name to change it."})));
 }
 
 /* ---------- views ---------- */
@@ -908,8 +907,8 @@ function buildViews(){
   V.shop=h("section",{},
     h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"}))),
     V.shopWeek=h("div",{class:"shop-week"}),
-    h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.storePick,V.cost,V.toPantry,
-    h("div",{class:"shop-controls"},
+    h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.cost,V.toPantry,
+    h("div",{class:"shop-controls"},V.storePick,
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
       h("label",{class:"toggle",for:"hide-done"},V.hideDone,"Hide completed")),
     h("form",{class:"addrow",onsubmit:async e=>{e.preventDefault();if(await addExtra(V.extraName.value))V.extraName.value=""}},
