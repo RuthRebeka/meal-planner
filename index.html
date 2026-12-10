@@ -87,6 +87,7 @@ const ICONS={
 "shopping-basket":'<path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/>',
 "plus":'<path d="M5 12h14"/><path d="M12 5v14"/>',
 "x":'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+"arrow-left-right":'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
 "trash-2":'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
 "pencil":'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
 "search":'<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
@@ -406,7 +407,7 @@ async function setPlanServ(r,n){
     });
 }
 async function toggleWeek(r){
-  const on=inPlan(r.id),sv=[...S.checks].filter(k=>{const m=SERV_RE.exec(k);return m&&m[1]===r.id});
+  const on=inPlan(r.id),sv=[...S.checks].filter(k=>{const m=SERV_RE.exec(k);return m&&m[1]===r.id}).concat(swapKeysFor(r.id));
   await mutate(()=>{if(on)S.plan=S.plan.filter(p=>p.recipeId!==r.id);else S.plan.push({id:r.id,recipeId:r.id,day:0})},
     ()=>on?Promise.all([sb.from("week_plan").delete().match({user_id:S.planUid,week_start:curWs(),recipe_id:r.id}),
         sv.length?sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",curWs()).in("item_key",sv):{error:null}])
@@ -484,8 +485,9 @@ function buildList(){
   const map=new Map();
   for(const p of S.plan){
     const r=S.byId[p.recipeId];if(!r||!Array.isArray(r.ingredients))continue;
+    /* this week's ingredient swaps count instead of the originals */
     const k=p.serv&&r.servings?p.serv/r.servings:1;
-    for(const ing of r.ingredients){
+    for(const ing of ingsFor(r)){
       if(!ing||!ing.name)continue;
       const unit=normUnit(ing.unit),nm=normName(ing.name),key=nm+"|"+unit,hasQ=typeof ing.qty==="number";
       let e=map.get(key),q=hasQ?ing.qty*k:0;
@@ -1305,7 +1307,7 @@ function isStaple(i){
 }
 function pantryMatch(r,keys){
   const seen=new Set();let have=0;
-  for(const i of r.ingredients||[]){
+  for(const i of ingsFor(r)){
     if(!i||!i.name||isStaple(i))continue;
     const k=pantryKey(i.name);if(seen.has(k))continue;
     seen.add(k);if(keys.has(k))have++;
@@ -1316,7 +1318,7 @@ function pantryMatch(r,keys){
    (same prices and pantry amounts as the Shopping estimate). */
 function recipeCost(r){
   let total=0,missing=0;const seen=new Set();
-  for(const i of r.ingredients||[]){
+  for(const i of ingsFor(r)){
     if(!i||!i.name)continue;
     const unit=normUnit(i.unit),q=typeof i.qty==="number"?i.qty:null,k=pantryKey(i.name)+"|"+unit;
     if(seen.has(k))continue;seen.add(k);
@@ -1595,14 +1597,277 @@ for(const [get,set] of [[()=>renderWeek,f=>renderWeek=f],[()=>renderRecipes,f=>r
 let raf=0;
 function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;renderAll()});setTimeout(()=>{if(raf){cancelAnimationFrame(raf);raf=0;renderAll()}},250)}
 
+/* ---------- ingredient substitutes ---------- */
+/* Common kitchen swaps: [name, amount factor, tip, unit]. The factor scales the recipe's amount; a unit
+   (only for whole items like cloves or lemons) replaces the recipe's unit.
+   Looked up by pantryKey, so "unsalted butter" finds butter and "large eggs" finds egg. */
+const SUBS={
+  "butter":[["olive oil",.75,"Use ¾ as much"],["coconut oil",1,""],["margarine",1,""],["vegetable oil",.75,"Use ¾ as much"]],
+  "margarine":[["butter",1,""],["coconut oil",1,""]],
+  "olive oil":[["avocado oil",1,""],["vegetable oil",1,""],["butter",1,"Melted"]],
+  "vegetable oil":[["canola oil",1,""],["olive oil",1,"Light olive oil is milder"],["avocado oil",1,""],["butter",1,"Melted"]],
+  "canola oil":[["vegetable oil",1,""],["olive oil",1,""],["avocado oil",1,""]],
+  "coconut oil":[["butter",1,""],["vegetable oil",1,""]],
+  "sesame oil":[["olive oil",1,"Less nutty, add toasted sesame seeds"]],
+  "buttermilk":[["plain yogurt",1,"Thin with a splash of milk"],["sour cream",1,"Thin with a splash of milk"],["milk",1,"Add 1 tbsp lemon juice per cup, wait 5 min"]],
+  "milk":[["oat milk",1,""],["almond milk",1,""],["half and half",1,"Richer"],["evaporated milk",.5,"Use half, plus the same amount of water"]],
+  "heavy cream":[["half and half",1,"Won't whip"],["evaporated milk",1,"Won't whip"],["coconut cream",1,""]],
+  "heavy whipping cream":[["heavy cream",1,""],["half and half",1,"Won't whip"],["coconut cream",1,""]],
+  "whipping cream":[["heavy cream",1,""],["coconut cream",1,""]],
+  "half and half":[["milk",1,"A bit thinner"],["heavy cream",.5,"Use half, plus the same amount of milk"]],
+  "sour cream":[["greek yogurt",1,""],["plain yogurt",1,""],["cream cheese",1,"Thin with a little milk"]],
+  "greek yogurt":[["sour cream",1,""],["plain yogurt",1,"Thinner"],["cottage cheese",1,"Blend until smooth"]],
+  "plain yogurt":[["greek yogurt",1,""],["sour cream",1,""]],
+  "yogurt":[["greek yogurt",1,""],["sour cream",1,""]],
+  "cream cheese":[["mascarpone",1,""],["greek yogurt",1,"Strained, for dips"],["ricotta",1,"Blend smooth"]],
+  "ricotta":[["cottage cheese",1,"Blend or drain first"],["cream cheese",1,""],["mascarpone",1,""]],
+  "cottage cheese":[["ricotta",1,""],["greek yogurt",1,""]],
+  "mascarpone":[["cream cheese",1,""],["ricotta",1,""]],
+  "parmesan":[["pecorino romano",1,"Saltier"],["asiago",1,""],["grana padano",1,""]],
+  "parmesan cheese":[["pecorino romano",1,"Saltier"],["asiago",1,""],["grana padano",1,""]],
+  "cheddar cheese":[["colby jack cheese",1,""],["monterey jack cheese",1,""],["gouda",1,""]],
+  "cheddar":[["colby jack cheese",1,""],["monterey jack cheese",1,""],["gouda",1,""]],
+  "mozzarella":[["provolone",1,""],["monterey jack cheese",1,""],["fontina",1,""]],
+  "mozzarella cheese":[["provolone",1,""],["monterey jack cheese",1,""],["fontina",1,""]],
+  "monterey jack cheese":[["pepper jack cheese",1,"Spicier"],["cheddar cheese",1,""],["mozzarella",1,""]],
+  "feta":[["goat cheese",1,""],["cotija",1,""],["queso fresco",1,""]],
+  "feta cheese":[["goat cheese",1,""],["cotija",1,""],["queso fresco",1,""]],
+  "egg":[["flax egg",1,"1 tbsp ground flaxseed + 3 tbsp water each, for baking"],["applesauce",1,"¼ cup per egg, for baking"],["mashed banana",1,"¼ cup per egg, for baking"]],
+  "flour":[["gluten-free flour blend",1,""],["whole wheat flour",.75,"Use ¾ as much, denser"],["bread flour",1,"Chewier"]],
+  "bread flour":[["flour",1,"All-purpose, a little softer"]],
+  "cake flour":[["flour",.875,"All-purpose: take out 2 tbsp per cup, add 2 tbsp cornstarch"]],
+  "self-rising flour":[["flour",1,"Add 1½ tsp baking powder + ¼ tsp salt per cup"]],
+  "cornstarch":[["flour",2,"Use twice as much"],["arrowroot",1,""],["potato starch",1,""]],
+  "baking powder":[["baking soda",.25,"Use ¼ as much, plus ½ tsp cream of tartar per tsp"]],
+  "sugar":[["honey",.75,"Use ¾ as much, cut liquid a little"],["maple syrup",.75,"Use ¾ as much"],["coconut sugar",1,""]],
+  "granulated sugar":[["honey",.75,"Use ¾ as much"],["maple syrup",.75,"Use ¾ as much"],["coconut sugar",1,""]],
+  "brown sugar":[["sugar",1,"Add 1 tbsp molasses per cup"],["coconut sugar",1,""],["maple syrup",.75,"Use ¾ as much"]],
+  "light brown sugar":[["brown sugar",1,""],["sugar",1,"Add 1 tbsp molasses per cup"]],
+  "dark brown sugar":[["brown sugar",1,""],["sugar",1,"Add 2 tbsp molasses per cup"]],
+  "powdered sugar":[["sugar",1,"Blend fine with 1 tbsp cornstarch per cup"]],
+  "honey":[["maple syrup",1,""],["agave",1,""],["brown sugar",1.25,""]],
+  "maple syrup":[["honey",1,""],["agave",1,""],["brown sugar",1,""]],
+  "molasses":[["dark corn syrup",1,""],["honey",1,""],["maple syrup",1,""]],
+  "corn syrup":[["honey",1,""],["maple syrup",1,""],["agave",1,""]],
+  "chicken broth":[["vegetable broth",1,""],["chicken bouillon",1,"1 cube or tsp per cup of water"],["chicken stock",1,""]],
+  "chicken stock":[["chicken broth",1,""],["vegetable broth",1,""]],
+  "beef broth":[["chicken broth",1,"Lighter flavor"],["vegetable broth",1,""],["beef bouillon",1,"1 cube or tsp per cup of water"]],
+  "beef stock":[["beef broth",1,""],["chicken broth",1,""]],
+  "vegetable broth":[["chicken broth",1,""],["vegetable bouillon",1,"1 cube or tsp per cup of water"]],
+  "wine":[["chicken broth",1,"Add a splash of vinegar"],["grape juice",1,"White grape juice for white wine"]],
+  "white wine":[["chicken broth",1,"Add a splash of white wine vinegar"],["white grape juice",1,""],["dry vermouth",1,""]],
+  "red wine":[["beef broth",1,"Add a splash of red wine vinegar"],["grape juice",1,""]],
+  "cooking wine":[["chicken broth",1,""],["white grape juice",1,""]],
+  "mirin":[["rice vinegar",1,"Add ½ tsp sugar per tbsp"],["dry sherry",1,"Add a pinch of sugar"],["white wine",1,"Add a pinch of sugar"]],
+  "sake":[["dry sherry",1,""],["white wine",1,""],["rice vinegar",.5,"Use half, plus water"]],
+  "rice vinegar":[["apple cider vinegar",1,""],["white wine vinegar",1,""],["lemon juice",1,""]],
+  "apple cider vinegar":[["white wine vinegar",1,""],["rice vinegar",1,""],["lemon juice",1,""]],
+  "white vinegar":[["apple cider vinegar",1,""],["lemon juice",1,""],["white wine vinegar",1,""]],
+  "red wine vinegar":[["white wine vinegar",1,""],["apple cider vinegar",1,""],["balsamic vinegar",1,"Sweeter"]],
+  "white wine vinegar":[["apple cider vinegar",1,""],["rice vinegar",1,""],["red wine vinegar",1,""]],
+  "balsamic vinegar":[["red wine vinegar",1,"Add a pinch of sugar"],["apple cider vinegar",1,"Add a pinch of sugar"]],
+  "lemon juice":[["lime juice",1,""],["white wine vinegar",.5,"Use half"],["apple cider vinegar",.5,"Use half"]],
+  "lime juice":[["lemon juice",1,""]],
+  "lemon":[["lime",1,""],["lemon juice",3,"About 3 tbsp per lemon","tbsp"]],
+  "lime":[["lemon",1,""],["lime juice",2,"About 2 tbsp per lime","tbsp"]],
+  "soy sauce":[["tamari",1,"Gluten-free"],["coconut aminos",1,"Less salty"],["liquid aminos",1,""]],
+  "tamari":[["soy sauce",1,""],["coconut aminos",1,""]],
+  "fish sauce":[["soy sauce",1,"Add a squeeze of lime"],["worcestershire sauce",1,""]],
+  "oyster sauce":[["hoisin sauce",1,"Sweeter"],["soy sauce",1,"Add a pinch of sugar"]],
+  "hoisin sauce":[["oyster sauce",1,""],["barbecue sauce",1,""]],
+  "worcestershire sauce":[["soy sauce",1,"Add a splash of vinegar"],["fish sauce",.5,"Use half"]],
+  "sriracha":[["hot sauce",1,""],["chili garlic sauce",1,""],["red pepper flakes",.25,"Use ¼ as much"]],
+  "hot sauce":[["sriracha",1,""],["cayenne pepper",.125,"Just a pinch"]],
+  "ketchup":[["tomato paste",1,"Add a little sugar and vinegar"],["barbecue sauce",1,""]],
+  "mayonnaise":[["greek yogurt",1,""],["sour cream",1,""]],
+  "mayo":[["greek yogurt",1,""],["sour cream",1,""]],
+  "dijon mustard":[["yellow mustard",1,"Milder"],["spicy brown mustard",1,""],["ground mustard",.33,"Use ⅓ as much"]],
+  "tomato paste":[["tomato sauce",3,"Use 3x as much, cook down"],["ketchup",1,"Sweeter"]],
+  "tomato sauce":[["tomato paste",.5,"Use half, plus the same amount of water"],["crushed tomatoes",1,"Blend smooth"],["marinara sauce",1,""]],
+  "crushed tomatoes":[["diced tomatoes",1,"Blend or mash"],["tomato sauce",1,""],["whole peeled tomatoes",1,"Crush by hand"]],
+  "diced tomatoes":[["crushed tomatoes",1,""],["fresh tomatoes",1,"Chopped"],["whole peeled tomatoes",1,"Chop them"]],
+  "marinara sauce":[["tomato sauce",1,"Add garlic and Italian seasoning"],["crushed tomatoes",1,"Simmer with garlic"]],
+  "onion":[["shallot",1,"Milder"],["leek",1,""],["onion powder",1,"1 tsp per onion","tsp"]],
+  "red onion":[["onion",1,""],["shallot",1,""]],
+  "shallot":[["onion",.5,"Use half as much"],["red onion",.5,"Use half as much"]],
+  "green onion":[["chives",1,""],["onion",.5,"Use half, finely chopped"],["leek",1,""]],
+  "scallion":[["chives",1,""],["onion",.5,"Use half, finely chopped"]],
+  "leek":[["onion",1,""],["shallot",1,""]],
+  "garlic":[["garlic powder",.125,"⅛ tsp per clove","tsp"],["minced garlic",.5,"Jarred, ½ tsp per clove","tsp"],["garlic paste",.5,"½ tsp per clove","tsp"]],
+  "garlic powder":[["garlic",8,"1 clove per ⅛ tsp","clove"],["garlic salt",1,"Cut the other salt"]],
+  "onion powder":[["onion",1,""],["onion flakes",1,""]],
+  "ginger":[["ground ginger",.25,"Use ¼ as much"],["ginger paste",1,""]],
+  "ground ginger":[["ginger",4,"4x as much fresh"]],
+  "basil":[["dried basil",.33,"Use ⅓ as much"],["spinach",1,"For pesto"],["oregano",.5,""]],
+  "parsley":[["cilantro",1,""],["dried parsley",.33,"Use ⅓ as much"],["chives",1,""]],
+  "cilantro":[["parsley",1,"Add a squeeze of lime"],["basil",1,""]],
+  "thyme":[["dried thyme",.33,"Use ⅓ as much"],["oregano",1,""],["rosemary",.5,""]],
+  "rosemary":[["dried rosemary",.33,"Use ⅓ as much"],["thyme",1,""]],
+  "oregano":[["dried oregano",.33,"Use ⅓ as much"],["basil",1,""],["thyme",1,""]],
+  "dill":[["dried dill",.33,"Use ⅓ as much"],["tarragon",1,""],["fennel fronds",1,""]],
+  "chives":[["green onion",1,""],["shallot",.5,""]],
+  "mint":[["basil",1,""],["parsley",1,""]],
+  "italian seasoning":[["oregano",.5,"Plus basil and thyme"],["herbes de provence",1,""]],
+  "chili powder":[["paprika",1,"Plus a pinch of cayenne and cumin"],["taco seasoning",1,""]],
+  "cumin":[["chili powder",1,""],["coriander",1,""]],
+  "paprika":[["smoked paprika",1,"Smokier"],["chili powder",1,""]],
+  "smoked paprika":[["paprika",1,"Add a drop of liquid smoke"],["chipotle powder",.5,"Use half"]],
+  "red pepper flakes":[["cayenne pepper",.5,"Use half"],["hot sauce",1,""]],
+  "cayenne pepper":[["red pepper flakes",2,""],["hot sauce",1,""]],
+  "cinnamon":[["pumpkin pie spice",1,""],["nutmeg",.25,"Use ¼ as much"]],
+  "nutmeg":[["cinnamon",1,""],["allspice",1,""]],
+  "allspice":[["cinnamon",1,"Plus a pinch of nutmeg and cloves"]],
+  "vanilla":[["maple syrup",1,""],["almond extract",.5,"Use half"]],
+  "vanilla extract":[["maple syrup",1,""],["almond extract",.5,"Use half"]],
+  "breadcrumb":[["panko",1,""],["crushed crackers",1,""],["rolled oats",1,""]],
+  "panko":[["breadcrumbs",1,""],["crushed crackers",1,""],["crushed cornflakes",1,""]],
+  "panko breadcrumb":[["breadcrumbs",1,""],["crushed crackers",1,""],["crushed cornflakes",1,""]],
+  "chicken":[["turkey",1,""],["pork",1,""],["tofu",1,""]],
+  "beef":[["turkey",1,""],["pork",1,""],["chicken",1,""]],
+  "pork":[["chicken",1,""],["turkey",1,""]],
+  "turkey":[["chicken",1,""],["beef",1,""]],
+  "bacon":[["turkey bacon",1,""],["pancetta",1,""],["ham",1,""]],
+  "sausage":[["turkey sausage",1,""],["chorizo",1,"Spicier"]],
+  "italian sausage":[["sausage",1,"Add fennel seed"],["turkey sausage",1,""]],
+  "shrimp":[["chicken",1,""],["scallops",1,""],["white fish",1,""]],
+  "salmon":[["trout",1,""],["cod",1,""],["tilapia",1,""]],
+  "cod":[["tilapia",1,""],["haddock",1,""],["pollock",1,""]],
+  "tilapia":[["cod",1,""],["catfish",1,""]],
+  "rice":[["quinoa",1,""],["cauliflower rice",1,""],["couscous",1,""]],
+  "white rice":[["brown rice",1,"Cooks longer"],["jasmine rice",1,""],["quinoa",1,""]],
+  "brown rice":[["white rice",1,""],["quinoa",1,""]],
+  "jasmine rice":[["basmati rice",1,""],["white rice",1,""]],
+  "pasta":[["whole wheat pasta",1,""],["gluten-free pasta",1,""],["zucchini noodles",1,""]],
+  "spaghetti":[["linguine",1,""],["angel hair pasta",1,""],["fettuccine",1,""]],
+  "linguine":[["spaghetti",1,""],["fettuccine",1,""]],
+  "penne":[["rigatoni",1,""],["ziti",1,""],["rotini",1,""]],
+  "egg noodles":[["fettuccine",1,""],["pappardelle",1,""]],
+  "tortilla":[["pita",1,""],["lettuce wraps",1,""]],
+  "flour tortilla":[["corn tortilla",1,""],["pita",1,""]],
+  "corn tortilla":[["flour tortilla",1,""],["taco shells",1,""]],
+  "spinach":[["kale",1,""],["swiss chard",1,""],["arugula",1,"Peppery"]],
+  "kale":[["spinach",1,""],["collard greens",1,""],["swiss chard",1,""]],
+  "zucchini":[["yellow squash",1,""],["eggplant",1,""]],
+  "yellow squash":[["zucchini",1,""]],
+  "bell pepper":[["poblano pepper",1,"A little heat"],["celery",1,"For crunch"]],
+  "red bell pepper":[["bell pepper",1,""],["roasted red peppers",1,""]],
+  "jalapeno":[["serrano pepper",.5,"Hotter"],["red pepper flakes",.1,"A pinch"],["poblano pepper",1,"Milder"]],
+  "celery":[["fennel",1,""],["bell pepper",1,""]],
+  "carrot":[["parsnip",1,""],["sweet potato",1,""]],
+  "potato":[["sweet potato",1,""],["cauliflower",1,""]],
+  "sweet potato":[["butternut squash",1,""],["potato",1,""]],
+  "mushroom":[["zucchini",1,""],["eggplant",1,""]],
+  "broccoli":[["cauliflower",1,""],["green beans",1,""]],
+  "cauliflower":[["broccoli",1,""]],
+  "black beans":[["pinto beans",1,""],["kidney beans",1,""]],
+  "black bean":[["pinto beans",1,""],["kidney beans",1,""]],
+  "pinto beans":[["black beans",1,""],["kidney beans",1,""]],
+  "kidney beans":[["black beans",1,""],["pinto beans",1,""],["cannellini beans",1,""]],
+  "chickpeas":[["cannellini beans",1,""],["white beans",1,""]],
+  "cannellini beans":[["great northern beans",1,""],["chickpeas",1,""]],
+  "peanut butter":[["almond butter",1,""],["sunflower butter",1,"Nut-free"]],
+  "almond":[["cashew",1,""],["walnut",1,""],["pecan",1,""]],
+  "walnut":[["pecan",1,""],["almond",1,""]],
+  "pecan":[["walnut",1,""],["almond",1,""]],
+  "coconut milk":[["heavy cream",1,""],["evaporated milk",1,""],["greek yogurt",1,"Stir in at the end"]],
+  "evaporated milk":[["half and half",1,""],["milk",1,"Thinner"]],
+  "sweetened condensed milk":[["evaporated milk",1,"Add ¾ cup sugar per can"]]
+};
+let SUB_INDEX=null;
+function subsFor(name){
+  if(!SUB_INDEX){SUB_INDEX=new Map();for(const[k,v]of Object.entries(SUBS)){const pk=pantryKey(k);if(pk&&!SUB_INDEX.has(pk))SUB_INDEX.set(pk,v)}}
+  const k=pantryKey(name),list=SUB_INDEX.get(k)||[];
+  /* drop a "swap" that is really the same food ("chicken stock" for "chicken broth" is fine; "chicken" for "chicken" is not) */
+  return list.filter(s=>pantryKey(s[0])!==k).map(([n,f,tip,u])=>({name:n,f:f||1,tip:tip||"",u:u||""}));
+}
+/* Swaps are saved per planned week, like servings: "swap~<recipe id>~<ingredient key>~<factor>~<unit>~<new name>"
+   in checked_items (no schema change). They show on the recipe page and feed Shopping, pantry counts and costs. */
+const SWAP_RE=/^swap~([^~]+)~([^~]+)~([\d.]+)~([^~]*)~(.+)$/;
+const swapKeyOf=n=>pantryKey(n).replace(/~/g," ").trim();
+function swapsOf(rid){
+  const m={};for(const k of S.checks||[]){const x=SWAP_RE.exec(k);if(x&&x[1]===rid)m[x[2]]={key:k,f:+x[3]||1,u:x[4],name:x[5]}}
+  return m;
+}
+/* Amount after a swap. A unit change (2 garlic cloves -> ¼ tsp garlic powder) only applies to a counted amount. */
+const COUNT_UNITS=new Set(["","clove","whole","each","medium","large","small","piece"]);
+function swapAmt(i,s){
+  if(typeof i.qty!=="number")return{qty:i.qty,unit:i.unit};
+  if(s.u&&!COUNT_UNITS.has(normUnit(i.unit)))return{qty:i.qty,unit:i.unit};
+  return{qty:Math.round(i.qty*s.f*1000)/1000,unit:s.u||i.unit};
+}
+const swapKeysFor=rid=>[...(S.checks||[])].filter(k=>{const x=SWAP_RE.exec(k);return x&&x[1]===rid});
+/* A recipe's ingredients with this week's swaps applied. A swapped one keeps the original in .orig. */
+function ingsFor(r){
+  const list=(r&&r.ingredients)||[],m=swapsOf(r&&r.id);
+  if(!Object.keys(m).length)return list;
+  return list.map(i=>{
+    if(!i||!i.name)return i;const s=m[swapKeyOf(i.name)];if(!s)return i;
+    const a=swapAmt(i,s);return{...i,name:s.name,qty:a.qty,unit:a.unit,section:guessSection(s.name),orig:i};
+  });
+}
+function cleanSwapName(n){return String(n||"").replace(/[~\n\r]/g," ").replace(/\s+/g," ").trim().slice(0,80)}
+/* s = {name, f, u} from the list, or a typed name with f 1. j = the ingredient's place in the recipe. */
+async function setSwap(rid,j,s){
+  const r=S.byId[rid],orig=r&&(r.ingredients||[])[j];if(!orig||!orig.name)return;
+  const ok0=swapKeyOf(orig.name);if(!ok0)return;
+  const name=cleanSwapName(s&&s.name),f=Math.round((+(s&&s.f)||1)*1000)/1000,u=String((s&&s.u)||"").replace(/~/g,"");
+  const old=swapKeysFor(rid).filter(k=>SWAP_RE.exec(k)[2]===ok0);
+  const nk=name&&pantryKey(name)!==ok0?`swap~${rid}~${ok0}~${f}~${u}~${name}`:null;
+  const ws=curWs();S.subOpen=null;
+  const ok=await mutate(()=>{old.forEach(k=>S.checks.delete(k));if(nk)S.checks.add(nk)},
+    async()=>{
+      if(old.length){const d=await sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",ws).in("item_key",old);if(d.error)return d}
+      return nk?sb.from("checked_items").upsert({user_id:S.planUid,week_start:ws,item_key:nk}):{error:null};
+    });
+  if(ok)toast(nk?`Using ${name} instead of ${orig.name} ${weekLabel(S.weekOff||0).toLowerCase()}.`:`Back to ${orig.name}.`);
+  if(S.detail)renderDetail();
+}
+/* "For good": change the recipe itself (whoever can edit it), and drop this week's swap for that ingredient. */
+async function swapInRecipe(rid,j,s){
+  const r=S.byId[rid],orig=r&&(r.ingredients||[])[j];if(!orig||!orig.name||!canEdit(r))return;
+  const name=cleanSwapName(s&&s.name);if(!name)return;
+  const a=swapAmt(orig,{f:+(s.f)||1,u:s.u||""});
+  const ings=r.ingredients.map((x,ix)=>ix===j?{...x,name,qty:a.qty,unit:a.unit||"",section:guessSection(name)}:x);
+  const ok0=swapKeyOf(orig.name),old=swapKeysFor(rid).filter(k=>SWAP_RE.exec(k)[2]===ok0),ws=curWs();S.subOpen=null;
+  const ok=await mutate(()=>{r.ingredients=ings;old.forEach(k=>S.checks.delete(k))},
+    async()=>{
+      if(old.length){const d=await sb.from("checked_items").delete().eq("user_id",S.planUid).eq("week_start",ws).in("item_key",old);if(d.error)return d}
+      return sb.from("recipes").update({ingredients:ings}).eq("id",rid);
+    });
+  if(ok)toast(`The recipe now uses ${name}.`);
+  if(S.detail)renderDetail();
+}
+/* The picker that opens under an ingredient on the recipe page. */
+function subPanel(r,i,j,k){
+  const orig=i.orig||i,list=subsFor(orig.name),own=canEdit(r);
+  const inPan=n=>!!pantryHave(n,normUnit(orig.unit));
+  const sorted=list.map((s,ix)=>({...s,ix,have:inPan(s.name)})).sort((a,b)=>(b.have-a.have)||(a.ix-b.ix));
+  const amt=s=>{const a=swapAmt(orig,s);return typeof a.qty==="number"?[fmtQty(Math.round(a.qty*k*1000)/1000),a.unit].filter(Boolean).join(" "):""};
+  const forGood=()=>own&&document.getElementById("sub-good")&&document.getElementById("sub-good").checked;
+  const pick=x=>forGood()?swapInRecipe(r.id,j,x):setSwap(r.id,j,x);
+  const inp=h("input",{class:"field",id:"sub-other",type:"text",maxlength:"80",placeholder:"Something else",autocomplete:"off","aria-label":`Use something else instead of ${orig.name}`,
+    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();if(inp.value.trim())pick({name:inp.value,f:1})}else if(e.key==="Escape"){S.subOpen=null;renderDetail()}}});
+  return h("div",{class:"sub-panel",role:"group","aria-label":`Substitutes for ${orig.name}`},
+    h("p",{class:"sub-head",text:list.length?`Instead of ${orig.name}, use:`:`No common swaps saved for ${orig.name}. Type what you'll use:`}),
+    sorted.length>0&&h("div",{class:"sub-list"},sorted.map(s=>h("button",{type:"button",class:"sub-opt"+(i.orig&&pantryKey(i.name)===pantryKey(s.name)?" on":""),onclick:()=>pick(s)},
+      h("span",{class:"sub-name"},h("strong",{text:s.name}),s.have&&h("span",{class:"pantry-tag have",text:"in pantry"})),
+      (amt(s)||s.tip)&&h("span",{class:"sub-tip",text:[amt(s),s.tip].filter(Boolean).join(" · ")})))),
+    h("form",{class:"sub-other",onsubmit:e=>{e.preventDefault();if(inp.value.trim())pick({name:inp.value,f:1})}},inp,h("button",{type:"submit",class:"btn small primary"},"Use")),
+    own&&h("label",{class:"sub-good"},h("input",{type:"checkbox",id:"sub-good"}),h("span",{text:"Change the recipe for good"})),
+    h("p",{class:"hint",text:`Swaps are for ${weekLabel(S.weekOff||0).toLowerCase()} and update your shopping list.`+(own?" Tick the box to change the recipe for everyone instead.":"")}),
+    h("div",{class:"row sub-actions"},
+      i.orig&&btn("small","rotate-ccw",`Back to ${orig.name}`,{onclick:()=>setSwap(r.id,j,{name:""})}),
+      btn("small","","Cancel",{onclick:()=>{S.subOpen=null;renderDetail()}})));
+}
+
 /* ---------- overlay: detail ---------- */
 function openOverlay(kind){S.overlay=kind;document.getElementById("overlay").hidden=false;document.body.style.overflow="hidden"}
-function closeOverlay(){S.overlay=null;S.detail=null;F=null;document.getElementById("overlay").hidden=true;document.body.style.overflow=""}
+function closeOverlay(){S.overlay=null;S.detail=null;S.subOpen=null;F=null;document.getElementById("overlay").hidden=true;document.body.style.overflow=""}
 /* Cooking a recipe uses its ingredients: subtract the (scaled) amounts from pantry items that have an amount.
    Items that run out leave the pantry. Pantry items with no amount, and ingredients with no amount, are left alone. */
 function pantryUse(r,k){
   const out=new Map();
-  for(const i of r.ingredients||[]){
+  for(const i of ingsFor(r)){
     if(!i||!i.name||typeof i.qty!=="number")continue;
     const key=pantryKey(i.name),p=key&&S.pantry.find(x=>pantryKey(x.name)===key);if(!p)continue;
     const o=out.get(p.id)||{p,a:parseAmount(p.qty)};if(!o.a)continue;
@@ -1628,7 +1893,7 @@ function useBox(r,k){
     btn(armed?"primary":"","package",armed?`Tap again to take ${ch.length} from pantry`:"Cooked it? Take from pantry",{onclick:()=>usePantry(r,k)}),
     h("p",{class:"hint",text:"Uses "+ch.map(o=>`${o.p.name} (${o.left<=1e-3?"used up":amountText(Math.round(o.left*100)/100,o.a.u)+" left"})`).join(", ")}));
 }
-function openDetail(id,toServ){S.detail=id;S.servings=null;openOverlay("detail");renderDetail();const sh=document.getElementById("sheet");sh.scrollTop=0;
+function openDetail(id,toServ){S.detail=id;S.servings=null;S.subOpen=null;openOverlay("detail");renderDetail();const sh=document.getElementById("sheet");sh.scrollTop=0;
   if(toServ){const st=sh.querySelector(".stepper");if(st)st.scrollIntoView({block:"center"})}}
 let delArm=0;
 function renderDetail(){
@@ -1640,7 +1905,7 @@ function renderDetail(){
   const base=r.servings,n=base?(on?planServ(r.id):(S.servings||base)):0,k=base?n/base:1;
   const setServ=v=>{if(on){setPlanServ(r,v);return}S.servings=Math.min(999,Math.max(1,v));renderDetail()};
   const facts=[r.prep&&["Prep",fmtMin(r.prep)],r.cook&&["Cook",fmtMin(r.cook)],base&&["Serves",String(base)]].filter(Boolean);
-  const ings=r.ingredients||[];
+  const ings=ingsFor(r);
   sheet.replaceChildren(...[
     h("div",{class:"sheet-bar"},btn("small","x","Close",{onclick:closeOverlay})),
     artBox(r,"hero-art"),
@@ -1661,10 +1926,13 @@ function renderDetail(){
         h("span",{class:"stepper-val","aria-live":"polite",text:`${n} serving${n===1?"":"s"}`}),
         h("button",{type:"button",class:"icon-btn","aria-label":"More servings",onclick:()=>setServ(n+1)},ico("plus")))),
     base&&(n!==base||on)&&h("p",{class:"hint",text:[n!==base?`Amounts scaled from ${base} serving${base===1?"":"s"}.`:"",on?`Your shopping list for ${weekLabel(S.weekOff||0).toLowerCase()} uses ${n} serving${n===1?"":"s"}.`:""].filter(Boolean).join(" ")}),
-    ings.length?h("ul",{class:"ing"},ings.map(i=>h("li",{},
+    ings.length?h("ul",{class:"ing"},ings.map((i,j)=>{if(!i||!i.name)return null;const open=S.subOpen===r.id+"|"+j;return h("li",{class:(i.orig?"swapped":"")+(open?" sub-open":"")},
       ingArt(i.name,i.section),
       h("span",{class:"q",text:[i.qty!=null?fmtQty(i.qty*k):"",i.unit].filter(Boolean).join(" ")}),
-      h("span",{class:"ing-name"},i.name,pantryTag(i,k))))):h("p",{class:"hint",text:"No ingredients saved."}),
+      h("span",{class:"ing-name"},i.name,pantryTag(i,k),i.orig&&h("span",{class:"was",text:"instead of "+i.orig.name})),
+      S.me&&h("button",{type:"button",class:"sub-btn"+(open?" on":""),"aria-expanded":open?"true":"false","aria-label":`Substitute for ${(i.orig||i).name}`,
+        onclick:()=>{S.subOpen=open?null:r.id+"|"+j;renderDetail();if(!open){const el=document.querySelector(".sub-panel");if(el)el.scrollIntoView({block:"nearest"})}}},ico("arrow-left-right"),h("span",{class:"sub-lbl",text:"Substitute"})),
+      open&&subPanel(r,i,j,k))})):h("p",{class:"hint",text:"No ingredients saved."}),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
     r.notes&&h("section",{class:"notes-sec"},h("h3",{text:"Notes"}),h("p",{class:"detail-notes",text:r.notes})),
