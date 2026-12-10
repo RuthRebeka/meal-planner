@@ -468,10 +468,19 @@ function buildList(){
     const k=p.serv&&r.servings?p.serv/r.servings:1;
     for(const ing of r.ingredients){
       if(!ing||!ing.name)continue;
-      const unit=normUnit(ing.unit),key=normName(ing.name)+"|"+unit;
-      let e=map.get(key);
-      if(!e){e={key,name:String(ing.name).trim(),unit,qty:0,hasQty:false,section:SECTIONS.includes(ing.section)?ing.section:"Other",from:[]};map.set(key,e)}
-      if(typeof ing.qty==="number"){e.qty+=ing.qty*k;e.hasQty=true}
+      const unit=normUnit(ing.unit),nm=normName(ing.name),key=nm+"|"+unit,hasQ=typeof ing.qty==="number";
+      let e=map.get(key),q=hasQ?ing.qty*k:0;
+      /* Same ingredient in another unit ("½ cup butter" + "2 tbsp butter"): add it to the line already there,
+         converted to that line's unit, so it shows as one item. An amount-less mention joins any line. */
+      if(!e){
+        const same=[...map.values()].filter(x=>x.nm===nm);
+        if(!hasQ)e=same[0];
+        else{const E=priceEntry(ing.name);
+          for(const x of same){if(!x.hasQty&&same.length===1&&!x.unit){x.unit=unit;e=x;break}
+            const c=x.hasQty?convertQty(q,unit,x.unit,E):null;if(c!=null){e=x;q=c;break}}}
+      }
+      if(!e){e={key,nm,name:String(ing.name).trim(),unit,qty:0,hasQty:false,section:SECTIONS.includes(ing.section)?ing.section:"Other",from:[]};map.set(key,e)}
+      if(hasQ){e.qty+=q;e.hasQty=true}
       if(!e.from.includes(r.title))e.from.push(r.title);
     }
   }
