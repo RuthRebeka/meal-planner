@@ -960,3 +960,13 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 @media (max-width:360px){.sortbar select{max-width:none;flex-basis:100%}.sortbar .pan-match{flex:1 1 100%;justify-content:center}}
 /* Shopping: price boxes share one width so the amount and price columns line up down the list. */
 @media (min-width:401px){.shop-item .row-price{min-width:4.6em;justify-content:center;text-align:center}}
+
+/* ---------- Store picker layer (Shop at: one store or cheapest) ---------- */
+.store-pick{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+.store-pick[hidden]{display:none}
+.store-pick label{font-family:var(--font-head,inherit);font-weight:700;color:var(--ink);white-space:nowrap}
+.store-pick select{flex:1 1 auto;min-width:0;max-width:260px;min-height:44px;font-weight:600}
+.store-tag.off{background:color-mix(in srgb,var(--honey) 30%,var(--card));color:#6B4A12;border:1px dashed #B8862E}
+.cs-part.est .cs-dot{background:transparent;border:2px dashed #B8862E}
+.cost-off{color:#6B4A12;font-weight:600}
+.deal-line .store-tag.off{white-space:normal}

@@ -245,7 +245,8 @@ async function loadAll(){
     S.houseOwner=S.planUid;S.people=prof.data.map(p=>({id:p.id,household:p.household||null}));S.house=prof.data.filter(p=>(p.household||p.id)===S.planUid).map(p=>p.id);
     S.rawPlan=plan.data;S.rawChecks=chk.data;applyWeek();
     S.rawExtras=ext.data;applyWeek();
-    S.prices=new Map(S.pricesRaw.filter(x=>x.user_id===S.planUid).map(x=>[x.item_key,{p:Number(x.price),s:Number(x.size)||1,u:x.unit||"",pid:x.product_id||null}]).filter(x=>isFinite(x[1].p)));
+    {const sr=S.pricesRaw.find(x=>x.user_id===S.planUid&&x.item_key===STORE_KEY);S.store=sr&&STORE_NAME[sr.unit]?sr.unit:"cheapest"}
+    S.prices=new Map(S.pricesRaw.filter(x=>x.user_id===S.planUid&&x.item_key!==STORE_KEY).map(x=>[x.item_key,{p:Number(x.price),s:Number(x.size)||1,u:x.unit||"",pid:x.product_id||null}]).filter(x=>isFinite(x[1].p)));
     S.pantry=(pan.data||[]).filter(x=>x.user_id===S.planUid).map(x=>({id:x.id,name:x.name,section:x.section,qty:x.qty||""}));
     S.ready=true;S.failed=false;
   }catch(e){S.failed=true;S.errMsg=(e&&(e.message||e.code))||String(e);console.error("loadAll failed",e)}
@@ -667,15 +668,39 @@ function packCost(pr,q,u){
     else if(n==null)rough=true;else packs=Math.max(1,Math.ceil(n/pr.s-1e-6))}
   return{cost:packs*pr.p,packs,pr,rough};
 }
-/* Cheapest store (Walmart, Food Lion, Lowes Foods) for the amount needed, unless the household set its own price. */
+/* The household's store choice ("Shop at"): "cheapest" or one store. Saved as a special item_prices row
+   (item_key "~store", unit = store) so everyone in the household sees the same choice. */
+const STORE_KEY="~store";
+const oneStore=()=>S.store&&S.store!=="cheapest"&&STORE_NAME[S.store]?S.store:null;
+/* Price for the amount needed. Cheapest mode: the cheapest of Walmart, Food Lion and Lowes Foods.
+   One-store mode: that store's price; if it has none, the cheapest other price marked off=true (an estimate).
+   A price the household typed always wins; a linked item wins unless it is from another store than the chosen one. */
 function costOf(name,q,u){
   const pr=priceFor(name);if(!pr)return{cost:null,why:"price"};
-  const c=packCost(pr,q,u);
-  if(pr.src==="you"||pr.src==="linked"){c.store=pr.src==="linked"?pr.P.store:null;return c}
-  c.store=pr.P&&pr.P.store||"walmart";let best=c;
+  const one=oneStore();
+  if(pr.src==="you"){const c=packCost(pr,q,u);c.store=null;return c}
+  const base=priceEntry(name)||pr.E,conv=base||pr.E;
+  const cands=[];if(base)cands.push(base);for(const F of otherEntries(base||pr.E))if(!cands.includes(F))cands.push(F);
+  const at=F=>{const f=packCost({p:F.p,s:F.s||1,u:cu(F.u),src:F.src||F.store,E:conv,P:F},q,u);f.store=F.store||"walmart";return f};
+  const better=(f,b)=>!b||((f.rough===b.rough||!f.rough)&&f.cost<b.cost-0.004)||(b.rough&&!f.rough);
+  if(pr.src==="linked"&&(!one||pr.P.store===one)){const c=packCost(pr,q,u);c.store=pr.P.store;return c}
+  if(one){
+    const mine=cands.find(F=>(F.store||"walmart")===one&&F.src!=="est");
+    if(mine)return at(mine);
+    if(pr.src==="linked"){const c=packCost(pr,q,u);c.store=pr.P.store;c.off=true;return c}
+    let best=null;for(const F of cands){const f=at(F);if(better(f,best))best=f}
+    if(best)best.off=true;return best||{cost:null,why:"price"};
+  }
+  const c=packCost(pr,q,u);c.store=pr.P&&pr.P.store||"walmart";let best=c;
   for(const F of otherEntries(pr.E)){const f=packCost({p:F.p,s:F.s||1,u:cu(F.u),src:F.store,E:pr.E,P:F},q,u);f.store=F.store;
     if((f.rough===best.rough||!f.rough)&&f.cost<best.cost-0.004)best=f}
   return best;
+}
+async function setStore(v){
+  if(v===(S.store||"cheapest"))return;
+  await mutate(()=>{S.store=v},()=>v==="cheapest"
+    ?sb.from("item_prices").delete().match({user_id:S.planUid,item_key:STORE_KEY})
+    :sb.from("item_prices").upsert({user_id:S.planUid,item_key:STORE_KEY,price:0,size:1,unit:v,product_id:null,updated_at:new Date().toISOString()},{onConflict:"user_id,item_key"}));
 }
 /* Pantry amounts: how much of a list item is already on the shelf. */
 /* Recipe page tag: what the pantry has for this ingredient at the shown servings. */
@@ -773,24 +798,28 @@ function priceEditor(e){
 }
 /* Line under an item: which store is cheapest, plus Food Lion's sale price or a cheaper item from this week's ad. */
 function storeLine(e,c){
-  const k=e.cost,P=k&&k.pr&&k.pr.P,st=c!=null&&k.store;
-  const tag=st&&h("span",{class:"store-tag "+st,text:STORE_NAME[st]});
+  const k=e.cost,P=k&&k.pr&&k.pr.P,st=c!=null&&k.store,one=oneStore();
+  /* One store: no tag on that store's own items; items it has no price for say so. */
+  const tag=st&&(k.off?h("span",{class:"store-tag off",text:k.store===one?"Estimated price":`Not at ${STORE_NAME[one]}`}):!one&&h("span",{class:"store-tag "+st,text:STORE_NAME[st]}));
+  if(k&&k.off&&st){const d=!e.done&&dealsFor(e.name).find(d=>d.store===one&&dealPrice(d)!=null);
+    return h("span",{class:"deal-line"},tag,h("span",{class:"nw",text:st===one?"no exact match":`est. from ${STORE_NAME[st]||"another store"}`}),
+      d&&[" ",h("span",{class:"sale-tag",title:`In this week's ${STORE_NAME[one]} ad`,text:"Ad"}),h("span",{class:"nw",text:/\$/.test(d.price_text||"")?d.price_text:money(dealPrice(d))})])}
   let extra=null;
-  if(st&&st!=="walmart"&&P&&P.reg>P.p+0.004)extra=[h("span",{class:"sale-tag",text:"Sale"}),h("span",{class:"nw",text:`was ${money(P.reg)}`})];
-  else if(!e.done){const d=c!=null&&dealsFor(e.name).find(d=>{const v=dealPrice(d);return v!=null&&v<k.pr.p-0.005&&v>k.pr.p*0.25});
+  if(st&&(st!=="walmart"||one)&&P&&P.reg>P.p+0.004)extra=[h("span",{class:"sale-tag",text:"Sale"}),h("span",{class:"nw",text:`was ${money(P.reg)}`})];
+  else if(!e.done){const d=c!=null&&dealsFor(e.name).find(d=>{if(one&&d.store!==one)return false;const v=dealPrice(d);return v!=null&&v<k.pr.p-0.005&&v>k.pr.p*0.25});
     if(d){const txt=/\$/.test(d.price_text||"")?d.price_text:money(dealPrice(d));extra=[h("span",{class:"sale-tag",title:`In this week's ${STORE_NAME[d.store]||"store"} ad`,text:"Ad"}),h("span",{class:"nw",text:`${STORE_NAME[d.store]||""} ${txt}`.trim()}),` ${String(d.name).replace(/^(food lion|lowes foods)\s+/i,"")}`]}}
   if(!tag&&!extra)return null;
   return h("span",{class:"deal-line"},tag,extra);
 }
 /* Totals for the rows on the list: whole packages of what is still needed. */
 function estimate(rows){
-  let total=0,left=0,priced=0,missing=0;const by={};
+  let total=0,left=0,priced=0,missing=0,off=0;const by={};
   for(const e of rows){if(e.covered)continue;const c=e.cost;if(!c||c.cost==null){missing++;continue}priced++;total+=c.cost;if(!e.done)left+=c.cost;
-    const st=c.store||"mine";by[st]=(by[st]||0)+c.cost}
-  return{total,left,priced,missing,by};
+    if(c.off)off++;const st=c.off?"est":c.store||"mine";by[st]=(by[st]||0)+c.cost}
+  return{total,left,priced,missing,by,off};
 }
 function storeSplit(by){
-  const parts=[...Object.entries(STORE_NAME),["mine","Your prices"]].filter(([k])=>by[k]>0.004);
+  const parts=[...Object.entries(STORE_NAME),["est","Estimated"],["mine","Your prices"]].filter(([k])=>by[k]>0.004);
   if(!parts.length)return null;
   return h("div",{class:"cost-split"},parts.map(([k,l])=>h("span",{class:"cs-part "+k},h("span",{class:"cs-dot","aria-hidden":"true"}),`${l} ${money(by[k])}`)));
 }
@@ -801,7 +830,8 @@ function renderCost(rows){
     h("div",{class:"cost-label",text:"Estimated cost"}),
     h("div",{class:"cost-total"},h("strong",{text:money(est.total)}),est.left<est.total-0.004&&h("span",{class:"cost-left",text:` · ${money(est.left)} left`})),
     storeSplit(est.by),
-    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:"Whole packages, at the cheapest store unless you set a price."}),
+    oneStore()&&est.off>0&&h("div",{class:"cost-miss cost-off",text:`${est.off} item${est.off===1?"":"s"} estimated (no ${STORE_NAME[oneStore()]} price yet)`}),
+    h("div",{class:"cost-miss",text:est.missing?`${est.missing} item${est.missing===1?"":"s"} without a price`:oneStore()?`Whole packages at ${STORE_NAME[oneStore()]}, unless you set a price.`:"Whole packages, at the cheapest store unless you set a price."}),
     h("div",{class:"cost-miss",text:"Tap a price, amount or name to change it."})));
 }
 
@@ -833,6 +863,9 @@ function buildViews(){
   V.toPantry=h("button",{type:"button",class:"btn small to-pantry",hidden:true,onclick:addCheckedToPantry});
   V.basketCount=h("span",{class:"basket-count"});
   V.cost=h("div",{class:"cost-card",role:"status","aria-live":"polite",hidden:true});
+  V.storeSel=h("select",{class:"field",id:"shop-store",onchange:e=>setStore(e.target.value)},
+    [["cheapest","Cheapest store"],...Object.entries(STORE_NAME)].map(([v,l])=>h("option",{value:v,text:l})));
+  V.storePick=h("div",{class:"store-pick"},h("label",{for:"shop-store",text:"Shop at"}),V.storeSel);
   V.basket=h("div",{class:"basket",role:"img","aria-label":"Basket",hidden:true},tabArt("shop","basket"),V.basketCount);
   V.shopBody=h("div",{class:"shop-body"});
   V.panName=h("input",{class:"field",id:"pan-name",type:"text",placeholder:"Add an item, like 2 lb rice","aria-label":"Pantry item",maxlength:"120",autocomplete:"off"});
@@ -848,7 +881,7 @@ function buildViews(){
   V.shop=h("section",{},
     h("div",{class:"shop-head"},h("div",{class:"page-title"},h("h2",{text:"Shopping List"}),h("div",{class:"sub",id:"shop-sub"}))),
     V.shopWeek=h("div",{class:"shop-week"}),
-    h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.cost,V.toPantry,
+    h("div",{class:"progress-wrap progress-row"},h("div",{class:"progress-col"},V.progress,V.progressText),V.basket),V.storePick,V.cost,V.toPantry,
     h("div",{class:"shop-controls"},
       h("label",{class:"toggle",for:"pantry"},V.pantry,"Skip pantry items"),
       h("label",{class:"toggle",for:"hide-done"},V.hideDone,"Hide completed")),
@@ -1358,7 +1391,7 @@ function nameEditor(e){
 }
 function renderShop(){
   V.shopWeek.replaceChildren(weekNav());
-  V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;
+  V.pantry.checked=S.skipHave;V.hideDone.checked=S.hideDone;V.storeSel.value=S.store||"cheapest";
   {const n=checkedRows().length;V.toPantry.hidden=!n;V.toPantry.replaceChildren(ico("package"),`Move checked items to pantry (${n})`)}
   const list=buildList().map(e=>({...e,extra:false,done:S.checks.has(ck(e.key))}));
   const extras=S.extras.map(x=>{const sx=splitExtra(x.name);return{extra:true,id:x.id,name:sx.name,section:SECTIONS.includes(x.section)?x.section:"Other",checked:!!x.checked,done:!!x.checked,from:[],hasQty:sx.q!=null,unit:sx.u,qty:sx.q||0,need:sx.q==null?1:sx.q}});
@@ -1368,7 +1401,7 @@ function renderShop(){
   const total=rows.length,doneN=rows.filter(e=>e.done).length,left=total-doneN;
   const pct=total?Math.round(doneN/total*100):0;
   document.getElementById("shop-sub").textContent=total?(left?`${left} item${left===1?"":"s"} left`:"Everything is checked off"):"";
-  V.progress.hidden=V.progressText.hidden=!total;
+  V.progress.hidden=V.progressText.hidden=!total;V.storePick.hidden=!total;
   V.progressFill.style.width=pct+"%";V.progress.setAttribute("aria-valuenow",String(pct));
   V.progressText.textContent=total?`${doneN} of ${total} in your basket`:"";
   V.basket.hidden=!total;V.basketCount.textContent=total?String(doneN):"";
