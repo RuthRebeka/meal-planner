@@ -92,6 +92,8 @@ const ICONS={
 "search":'<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
 "check":'<path d="M20 6 9 17l-5-5"/>',
 "chevron-down":'<path d="m6 9 6 6 6-6"/>',
+"arrow-up":'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+"arrow-down":'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
 "camera":'<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
 "image-plus":'<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>',
 "log-out":'<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
@@ -1866,6 +1868,15 @@ function openForm(r){
   openOverlay("form");renderForm();document.getElementById("sheet").scrollTop=0;
 }
 function bind(el,key){el.addEventListener("input",()=>{F[key]=el.value});return el}
+/* Swap an ingredient with its neighbour, keep the page where it was, and keep focus on the same arrow. */
+function moveIng(i,d){
+  const j=i+d;if(j<0||j>=F.ings.length)return;
+  [F.ings[i],F.ings[j]]=[F.ings[j],F.ings[i]];
+  const sheet=document.getElementById("sheet"),top=sheet.scrollTop;
+  renderForm();sheet.scrollTop=top;
+  const row=sheet.querySelectorAll(".ing-row")[j],b=row&&row.querySelectorAll(".ing-move")[d<0?0:1];
+  if(b&&!b.disabled)b.focus();else if(row)row.querySelector(".ing-move:not([disabled])")?.focus();
+}
 function renderForm(){
   const sheet=document.getElementById("sheet");
   const ingBox=h("div");
@@ -1879,11 +1890,14 @@ function renderForm(){
       h("div",{class:"second"},
         h("span",{class:"aisle-lbl","aria-hidden":"true",text:"Aisle:"}),
         h("select",{class:"field sec-pick","aria-label":"Store aisle (picked automatically)",title:"Store aisle, picked automatically",value:ing.section,onchange:e=>{ing.section=e.target.value;ing.auto=false}},SECTIONS.map(s=>h("option",{value:s,text:s}))),
-        btn("small ghost","x","Remove",{onclick:()=>{F.ings.splice(i,1);renderForm()}}))));
+        // Move up / down: the saved order is the order shown on the recipe page.
+        btn("small ghost ing-move","arrow-up",null,{"aria-label":`Move ${ing.name||"ingredient"} up`,title:"Move up",disabled:i===0,onclick:()=>moveIng(i,-1)}),
+        btn("small ghost ing-move","arrow-down",null,{"aria-label":`Move ${ing.name||"ingredient"} down`,title:"Move down",disabled:i===F.ings.length-1,onclick:()=>moveIng(i,1)}),
+        btn("small ghost ing-move","x",null,{"aria-label":`Remove ${ing.name||"ingredient"}`,title:"Remove",onclick:()=>{F.ings.splice(i,1);renderForm()}}))));
   });
   sheet.replaceChildren(
     h("div",{class:"sheet-head"},h("h2",{text:F.id?"Edit recipe":"Add recipe"}),btn("small","x","Cancel",{onclick:()=>{F.id?openDetail(F.id):closeOverlay()}})),
-    !F.id&&h("div",{class:"import-box"},
+    F.id?"":h("div",{class:"import-box"},
       h("label",{class:"lbl",for:"f-import"},"Fill in from a link, pasted recipe or photo",
         h("textarea",{class:"field",id:"f-import",rows:"3",placeholder:"Paste a recipe link or the recipe text. Or use a photo of a cookbook page or recipe card.",value:F.importText||"",oninput:e=>{F.importText=e.target.value}})),
       h("div",{class:"import-row"},
@@ -1900,7 +1914,7 @@ function renderForm(){
       h("label",{class:"lbl",for:"f-cook"},"Cook (min)",bind(h("input",{class:"field",id:"f-cook",type:"number",inputmode:"numeric",min:"1",max:"9999",value:F.cook}),"cook")),
       h("label",{class:"lbl",for:"f-serv"},"Serves",bind(h("input",{class:"field",id:"f-serv",type:"number",inputmode:"numeric",min:"1",max:"999",value:F.serv}),"serv"))),
     h("label",{class:"lbl",for:"f-source"},"Link to the original (optional)",bind(h("input",{class:"field",id:"f-source",type:"url",placeholder:"https://",value:F.source}),"source")),
-    !F.id&&h("p",{class:"hint",text:"After you save, you can add photos of the dish at the bottom of the recipe."}),
+    F.id?"":h("p",{class:"hint",text:"After you save, you can add photos of the dish at the bottom of the recipe."}),
     h("h3",{text:"Ingredients"}),ingBox,
     btn("small","plus","Add ingredient",{onclick:()=>{F.ings.push(emptyIng());renderForm()}}),
     h("label",{class:"lbl",for:"f-steps"},"Steps, one per line",bind(h("textarea",{class:"field",id:"f-steps",style:"min-height:140px",value:F.steps}),"steps")),

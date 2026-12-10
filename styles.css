@@ -1065,3 +1065,10 @@ img.illo-art{object-fit:contain;display:block}
 @media (max-width:420px){.shop-item.editing .row-price{display:none}.shop-item.editing .item.row3 .ing-art{display:none}}
 .row-edit.compact .re-actions .btn{white-space:nowrap}
 .cost-card .cost-tax{font-size:.8rem;color:var(--muted);margin-top:-2px}
+
+/* ---------- Recipe form: reorder ingredients (Dec 10) ----------
+   Up, down and remove are 44px icon buttons at the end of each ingredient's second line. */
+.ing-row .second .ing-move{flex:none;width:var(--tap);min-width:var(--tap);height:var(--tap);min-height:var(--tap);padding:0;justify-content:center}
+.ing-row .second .ing-move[disabled]{opacity:.3;cursor:default}
+.ing-row .second .ing-move svg{width:20px;height:20px}
+@media (max-width:360px){.ing-row .second .aisle-lbl{display:none}.ing-row .second{gap:2px}}
