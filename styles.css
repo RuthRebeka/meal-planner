@@ -1004,3 +1004,5 @@ img.illo-art{object-fit:contain;display:block}
 .cat-ico.has-art img{width:30px;height:30px;object-fit:contain}
 .plate img.illo-utensils{width:58%;height:58%;opacity:.85}
 .thumb.ph img.illo-utensils{opacity:.85}
+.import-row .photo-pick{min-height:44px;cursor:pointer}
+.import-row .photo-pick.busy{opacity:.7;cursor:progress}

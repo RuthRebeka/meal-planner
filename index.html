@@ -92,6 +92,7 @@ const ICONS={
 "search":'<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
 "check":'<path d="M20 6 9 17l-5-5"/>',
 "chevron-down":'<path d="m6 9 6 6 6-6"/>',
+"camera":'<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
 "image-plus":'<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>',
 "log-out":'<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
 "log-in":'<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
@@ -1805,13 +1806,25 @@ function applyImport(r){
   if(r.cook)F.cook=String(r.cook);
   if(r.source&&/^https:\/\//.test(r.source))F.source=r.source;
 }
-async function runImport(){
+const blobB64=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)});
+/* Photos of a recipe (cookbook page, recipe card): up to 3 pages, shrunk on the phone first. Not saved anywhere. */
+async function importPhotos(files){
+  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)).slice(0,3);
+  if(!files.length)return;
+  F.importing="photo";F.importMsg="";renderForm();
+  let photos;
+  try{photos=await Promise.all(files.map(async f=>({type:"image/jpeg",data:await blobB64(await shrinkPhoto(f,true))})))}
+  catch(e){F.importing=false;F.importMsg="That photo couldn't be opened. Try a screenshot or a JPG photo.";renderForm();return}
+  return runImport(photos);
+}
+async function runImport(photos){
   const input=(F.importText||"").trim();
-  if(!input){F.importMsg="Paste a recipe link or the recipe text first.";renderForm();return}
-  F.importing=true;F.importMsg="";renderForm();
+  photos=Array.isArray(photos)?photos:[];
+  if(!input&&!photos.length){F.importMsg="Paste a recipe link or the recipe text first, or use a photo.";renderForm();return}
+  F.importing=photos.length?"photo":true;F.importMsg="";renderForm();
   let msg="";
   try{
-    const{data,error}=await sb.functions.invoke("recipe-import",{body:{input}});
+    const{data,error}=await sb.functions.invoke("recipe-import",{body:photos.length?{input,photos}:{input}});
     if(error){
       let body=null;try{body=error.context&&await error.context.json()}catch(_){}
       msg=(body&&body.error)||"Couldn't read that recipe. Check your connection and try again.";
@@ -1848,10 +1861,12 @@ function renderForm(){
   sheet.replaceChildren(
     h("div",{class:"sheet-head"},h("h2",{text:F.id?"Edit recipe":"Add recipe"}),btn("small","x","Cancel",{onclick:()=>{F.id?openDetail(F.id):closeOverlay()}})),
     !F.id&&h("div",{class:"import-box"},
-      h("label",{class:"lbl",for:"f-import"},"Fill in from a link or pasted recipe",
-        h("textarea",{class:"field",id:"f-import",rows:"3",placeholder:"Paste a recipe link, or copy the whole recipe and paste it here",value:F.importText||"",oninput:e=>{F.importText=e.target.value}})),
+      h("label",{class:"lbl",for:"f-import"},"Fill in from a link, pasted recipe or photo",
+        h("textarea",{class:"field",id:"f-import",rows:"3",placeholder:"Paste a recipe link or the recipe text. Or use a photo of a cookbook page or recipe card.",value:F.importText||"",oninput:e=>{F.importText=e.target.value}})),
       h("div",{class:"import-row"},
-        btn("primary","sparkles",F.importing?"Reading recipe…":"Fill in recipe",{onclick:runImport,disabled:F.importing}),
+        btn("primary","sparkles",F.importing===true?"Reading recipe…":"Fill in recipe",{onclick:()=>runImport(),disabled:!!F.importing}),
+        h("label",{class:"btn photo-pick"+(F.importing?" busy":""),"aria-disabled":F.importing?"true":null},ico("camera"),F.importing==="photo"?"Reading photo…":"Use a photo",
+          h("input",{type:"file",accept:"image/*",multiple:true,style:"display:none","aria-label":"Choose up to 3 photos of a recipe",disabled:!!F.importing,onchange:e=>{const fs=e.target.files;importPhotos(fs)}})),
         F.importDone&&!F.importMsg&&h("span",{class:"import-ok",text:"Filled in below. Check it over before saving."})),
       F.importMsg&&h("p",{class:"import-err",role:"alert",text:F.importMsg})),
     h("label",{class:"lbl",for:"f-title"},"Title",bind(h("input",{class:"field",id:"f-title",value:F.title}),"title")),
