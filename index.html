@@ -657,6 +657,9 @@ function dealsFor(name){
 }
 const money=v=>"$"+(Math.round(v*100)/100).toFixed(2);
 const amountText=(q,u)=>fmtQty(q)+(cu(u)?" "+unitLabel(u,q):"");
+/* Small line under a row's price: the package size for one package, or "2 × $2.97" when buying several,
+   so the total never reads as if it were for one bag. */
+function priceSub(e){const c=e.cost,n=buyCount(e);return n>1&&c&&c.pr&&c.cost!=null?`${n} × ${money(c.cost/n)}`:sizeText(c.pr)}
 const sizeText=pr=>!cu(pr.u)?(pr.s===1?"each":fmtQty(pr.s)+" ct"):amountText(pr.s,pr.u);
 /* Whole packages needed for an amount (1 when the amount is missing or the units don't convert). */
 const PACK_UNITS=new Set(["pack","package","packet","box","bag","can","jar","bottle","carton","roll"]);
@@ -1446,7 +1449,7 @@ function renderShop(){
           !e.covered&&storeLine(e,c)),
         qty&&h("span",{class:"qty qty-btn","aria-hidden":"true",text:qty}),
         e.covered?null:h("span",{class:"price-btn row-price"+(c==null?" empty":""),"aria-hidden":"true"},
-          c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:sizeText(e.cost.pr)})]:h("span",{},ico("plus"),"Price"))),
+          c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:priceSub(e)})]:h("span",{},ico("plus"),"Price"))),
       ed&&rowEditor(e,buyCount(e)));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
