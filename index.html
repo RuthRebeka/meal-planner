@@ -652,7 +652,10 @@ const cleanItem=n=>String(n||"").toLowerCase().replace(/\([^)]*\)/g," ").split("
 let PIDX=null,FLIDX=null,DIDX=null;
 function priceEntry(name){
   if(!PIDX){PIDX=new Map();FLIDX=new Map();catalog().forEach(E=>{if(E.store&&E.store!=="walmart"){const a=FLIDX.get(E.generic)||[];if(!a.some(x=>x.store===E.store))a.push(E);FLIDX.set(E.generic,a);return}
-    E.names.forEach(n=>{const k=cleanItem(n);if(k&&!PIDX.has(k))PIDX.set(k,E)})})}
+    E.names.forEach(n=>{const k=cleanItem(n);if(k&&!PIDX.has(k))PIDX.set(k,E)})});
+    /* Items no Walmart row covers: index another store's row so Food Lion / Lowes Foods prices still match. */
+    const wg=new Set(catalog().filter(E=>!E.store||E.store==="walmart").map(E=>E.generic));
+    for(const[g,a]of FLIDX)if(!wg.has(g)){const E=a.reduce((m,x)=>x.p<m.p?x:m,a[0]);E.names.forEach(n=>{const k=cleanItem(n);if(k&&!PIDX.has(k))PIDX.set(k,E)})}}
   const k=cleanItem(name);if(!k)return null;if(PIDX.has(k))return PIDX.get(k);
   let best=null,bl=0;const pad=" "+k+" ";
   for(const[a,E]of PIDX)if(a.length>bl&&pad.includes(" "+a+" ")){best=E;bl=a.length}
