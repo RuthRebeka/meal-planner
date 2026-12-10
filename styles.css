@@ -970,3 +970,12 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 .cs-part.est .cs-dot{background:transparent;border:2px dashed #B8862E}
 .cost-off{color:#6B4A12;font-weight:600}
 .deal-line .store-tag.off{white-space:normal}
+
+/* ---------- Recipe form: aisle picks itself (Dec 10) ----------
+   The store aisle fills in from the ingredient name, so its picker is a quiet text-style
+   dropdown instead of a full field. Still 44px tall to tap if someone wants to change it. */
+.ing-row .second{gap:6px;flex-wrap:nowrap}
+.ing-row .second .aisle-lbl{font-size:13px;color:var(--muted);white-space:nowrap;padding-left:4px}
+.ing-row .second select.sec-pick{flex:0 1 auto;width:auto;min-width:0;margin-right:auto;min-height:44px;border:none;background-color:transparent;box-shadow:none;
+  font-size:13px;color:var(--muted);padding:0 2px;text-overflow:ellipsis}
+.ing-row .second select.sec-pick:focus-visible{outline:2px solid var(--herb);outline-offset:2px;border-radius:8px}

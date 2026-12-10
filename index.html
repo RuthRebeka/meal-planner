@@ -1247,13 +1247,23 @@ function sortVal(r){
   return 0;
 }
 // Pantry match: how many of a recipe's ingredients are in the pantry.
-// Staple-flagged ingredients and salt, pepper and water are left out, since nearly everyone has them.
+// Staples are left out, since nearly everyone has them: salt, pepper, water, cooking oils, flour, sugar,
+// baking basics, and anything in the Spices aisle. (Replaces the old per-ingredient "Pantry staple" checkbox.)
 const PAN_SKIP=new Set(["salt","pepper","black pepper","salt and pepper","water","ice"]);
+const STAPLE_NAMES=["olive oil","extra virgin olive oil","olive oil extra virgin","vegetable oil","canola oil","avocado oil","oil","cooking spray",
+  "flour","all-purpose flour","sugar","granulated sugar","brown sugar","baking soda","baking powder","vanilla extract","kosher salt","sea salt",
+  "ground black pepper","black peppercorns","salt and pepper to taste"];
+let STAPLE_KEYS=null;
+function isStaple(i){
+  if(!STAPLE_KEYS)STAPLE_KEYS=new Set(STAPLE_NAMES.map(n=>pantryKey(n)).filter(Boolean));
+  const k=pantryKey(i.name);
+  return !k||PAN_SKIP.has(k)||STAPLE_KEYS.has(k)||i.section==="Spices";
+}
 function pantryMatch(r,keys){
   const seen=new Set();let have=0;
   for(const i of r.ingredients||[]){
-    if(!i||!i.name||i.staple)continue;
-    const k=pantryKey(i.name);if(!k||PAN_SKIP.has(k)||seen.has(k))continue;
+    if(!i||!i.name||isStaple(i))continue;
+    const k=pantryKey(i.name);if(seen.has(k))continue;
     seen.add(k);if(keys.has(k))have++;
   }
   return{have,total:seen.size};
@@ -1748,10 +1758,10 @@ async function uploadPhoto(blob){
   if(up.error)throw up.error;
   return sb.storage.from("recipe-images").getPublicUrl(path).data.publicUrl;
 }
-const emptyIng=()=>({qty:"",unit:"",name:"",section:"Produce",staple:false});
+const emptyIng=()=>({qty:"",unit:"",name:"",section:"Other",auto:true});
 function openForm(r){
   F=r?{id:r.id,title:r.title||"",source:r.source||"",tags:(r.tags||[]).join(", "),
-        ings:(r.ingredients||[]).map(i=>({qty:fmtQty(i.qty),unit:i.unit||"",name:i.name||"",section:SECTIONS.includes(i.section)?i.section:"Other",staple:!!i.staple})),
+        ings:(r.ingredients||[]).map(i=>({qty:fmtQty(i.qty),unit:i.unit||"",name:i.name||"",section:SECTIONS.includes(i.section)?i.section:"Other",auto:!SECTIONS.includes(i.section)||i.section==="Other"})),
         steps:(r.steps||[]).join("\n"),sides:r.sides||"",prep:r.prep?String(r.prep):"",cook:r.cook?String(r.cook):"",serv:r.servings?String(r.servings):""}
      :{id:null,title:"",source:"",tags:"",ings:[emptyIng(),emptyIng(),emptyIng()],steps:"",sides:"",prep:"",cook:"",serv:""};
   openOverlay("form");renderForm();document.getElementById("sheet").scrollTop=0;
@@ -1764,10 +1774,12 @@ function renderForm(){
     ingBox.append(h("div",{class:"ing-row"},
       h("input",{class:"field",placeholder:"Qty","aria-label":"Quantity",inputmode:"decimal",value:ing.qty,oninput:e=>{ing.qty=e.target.value}}),
       h("input",{class:"field",placeholder:"Unit","aria-label":"Unit",value:ing.unit,oninput:e=>{ing.unit=e.target.value}}),
-      h("input",{class:"field",placeholder:"Ingredient","aria-label":"Ingredient",value:ing.name,oninput:e=>{ing.name=e.target.value}}),
+      h("input",{class:"field",placeholder:"Ingredient","aria-label":"Ingredient",value:ing.name,oninput:e=>{ing.name=e.target.value;
+        // The store aisle fills itself in from the name, until someone picks one by hand.
+        if(ing.auto){ing.section=ing.name.trim()?guessSection(ing.name):"Other";const sel=e.target.parentNode.querySelector("select.sec-pick");if(sel)sel.value=ing.section}}}),
       h("div",{class:"second"},
-        h("select",{class:"field","aria-label":"Store section",value:ing.section,onchange:e=>{ing.section=e.target.value}},SECTIONS.map(s=>h("option",{value:s,text:s}))),
-        h("label",{class:"toggle"},h("input",{type:"checkbox",checked:ing.staple,onchange:e=>{ing.staple=e.target.checked}}),"Pantry staple"),
+        h("span",{class:"aisle-lbl","aria-hidden":"true",text:"Aisle:"}),
+        h("select",{class:"field sec-pick","aria-label":"Store aisle (picked automatically)",title:"Store aisle, picked automatically",value:ing.section,onchange:e=>{ing.section=e.target.value;ing.auto=false}},SECTIONS.map(s=>h("option",{value:s,text:s}))),
         btn("small ghost","x","Remove",{onclick:()=>{F.ings.splice(i,1);renderForm()}}))));
   });
   sheet.replaceChildren(
@@ -1798,7 +1810,7 @@ async function saveRecipe(){
     sides:F.sides.trim().slice(0,160),
     prep_minutes:posInt(F.prep,9999),cook_minutes:posInt(F.cook,9999),servings:posInt(F.serv,999),
     tags:F.tags.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,8),
-    ingredients:F.ings.map(i=>({qty:parseQty(i.qty),unit:i.unit.trim(),name:i.name.trim(),section:i.section,staple:!!i.staple})).filter(i=>i.name),
+    ingredients:F.ings.map(i=>({qty:parseQty(i.qty),unit:i.unit.trim(),name:i.name.trim(),section:i.auto&&i.name.trim()?guessSection(i.name):i.section})).filter(i=>i.name),
     steps:F.steps.split("\n").map(s=>s.trim()).filter(Boolean)
   };
   let id=F.id;
