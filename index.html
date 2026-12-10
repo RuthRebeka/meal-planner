@@ -1383,20 +1383,24 @@ function rowEditor(e,q){
   };
   const cat=h("select",{class:"field cat-in","aria-label":"Category"},SHOP_ORDER.map(k=>h("option",{value:k,text:SHOP_META[k].label})));cat.value=e.section;
   const pickBox=h("div");let picking=false;
-  const pickBtn=h("button",{type:"button",class:"btn small pick-toggle",onclick:()=>{picking=!picking;pickBtn.replaceChildren(ico(picking?"x":"search"),picking?"Close store list":"Choose a store item");
-    pickBox.replaceChildren(...(picking?[productPicker(e)]:[]));const i=pickBox.querySelector("input");if(i)i.focus()}},ico("search"),"Choose a store item");
-  const lab=t=>h("div",{class:"re-label",text:t});
-  return h("form",{class:"price-edit row-edit",onsubmit:ev=>{ev.preventDefault();save()}},
-    h("div",{class:"re-line"},
-      h("label",{class:"re-name"},lab("Name"),name),
-      h("div",{class:"re-qty"},lab("Qty"),h("div",{class:"pe-row"},num))),
-    lab("Category"),h("div",{class:"pe-row"},cat),
-    !e.covered&&[lab("Price of one package"),
-      h("div",{class:"pe-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),pin,h("span",{class:"pe-per",text:"for"}),size,psel),
-      h("div",{class:"pe-row"},h("span",{class:"pe-note",text:note}),pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small",onclick:()=>resetPrice(e.name)},"Use best match")),
-      pickBtn,pickBox],
-    h("div",{class:"pe-row pe-actions"},
-      h("button",{type:"button",class:"btn small",onclick:()=>removeRow(e)},ico("x"),"Remove"),
+  const pickBtn=h("button",{type:"button",class:"btn small pick-toggle",onclick:()=>{picking=!picking;pickBtn.replaceChildren(ico(picking?"x":"search"),picking?"Close list":"Store item");
+    pickBox.replaceChildren(...(picking?[productPicker(e)]:[]));const i=pickBox.querySelector("input");if(i)i.focus()}},ico("search"),"Store item");
+  const lab=t=>h("span",{class:"re-label",text:t});
+  const pickBtn2=pickBtn;pickBtn2.classList.add("re-pick");
+  return h("form",{class:"price-edit row-edit compact",onsubmit:ev=>{ev.preventDefault();save()}},
+    h("div",{class:"re-fields"},
+      h("label",{class:"re-f re-name"},lab("Name"),name),
+      h("label",{class:"re-f re-qty"},lab("Qty"),num),
+      h("label",{class:"re-f re-cat"},lab("Category"),cat),
+      !e.covered&&h("div",{class:"re-f re-price"},lab("Package price"),
+        h("div",{class:"re-price-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),pin,h("span",{class:"pe-per",text:"for"}),size,psel))),
+    !e.covered&&h("div",{class:"re-note"},h("span",{class:"pe-note",text:note}),
+      pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small re-reset",onclick:()=>resetPrice(e.name)},"Use best match")),
+    !e.covered&&pickBox,
+    h("div",{class:"re-actions"},
+      !e.covered&&pickBtn2,
+      h("span",{class:"re-spacer"}),
+      h("button",{type:"button",class:"btn small re-remove",onclick:()=>removeRow(e)},ico("x"),"Remove"),
       h("button",{type:"button",class:"btn small",onclick:close},"Cancel"),
       h("button",{type:"submit",class:"btn small primary"},"Save")));
 }
