@@ -1051,3 +1051,16 @@ img.illo-art{object-fit:contain;display:block}
 }
 .row-edit.compact{grid-template-columns:minmax(0,1fr)}
 .row-edit.compact .re-qty input.qty-in{flex:none;height:var(--tap)}
+/* Name and count edited right in the row */
+.shop-item.editing .name-edit{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:2px 0}
+.shop-item.editing .inline-name{width:100%;min-width:0;box-sizing:border-box;min-height:var(--tap);height:var(--tap);padding:6px 10px;font-weight:700;font-size:1rem}
+.shop-item.editing .inline-qty{flex:0 0 3.4em;width:3.4em;min-width:0;box-sizing:border-box;height:var(--tap);min-height:var(--tap);padding:4px;text-align:center;font-weight:600}
+.row-edit.compact .re-actions .re-note-txt{flex:1 1 160px;min-width:0;font-size:.76rem;line-height:1.3;color:var(--muted)}
+.row-edit.compact .re-actions .re-reset{margin:0}
+@media (max-width:420px){
+  .row-edit.compact .re-actions .re-note-txt{order:-1;flex-basis:100%}
+  .row-edit.compact .re-actions .re-pick,.row-edit.compact .re-actions .re-reset{flex:1 1 40%}
+  .shop-item.editing .inline-qty{flex-basis:2.8em;width:2.8em}
+}
+@media (max-width:420px){.shop-item.editing .row-price{display:none}.shop-item.editing .item.row3 .ing-art{display:none}}
+.row-edit.compact .re-actions .btn{white-space:nowrap}

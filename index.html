@@ -1359,12 +1359,12 @@ async function removeRow(e){
   return hideItem(e);
 }
 /* One menu for an item: name, quantity and package price. */
-function rowEditor(e,q){
+function rowEditor(e,q,nameIn,qtyIn){
   const cu0=cu(e.unit),pr=priceFor(e.name),est=priceEntry(e.name);
   const close=()=>{S.rowEdit=null;S.pick=null;renderShop()};
   const esc=ev=>{if(ev.key==="Escape")close()};
-  const name=h("input",{class:"field name-in",type:"text",value:e.name,maxlength:"110","aria-label":"Name",autocomplete:"off",onkeydown:esc});
-  const num=h("input",{class:"field price-in qty-in",type:"text",inputmode:"numeric",value:String(q),maxlength:"4",placeholder:"1","aria-label":"Quantity to buy",autocomplete:"off",onkeydown:esc});
+  const name=nameIn||h("input",{class:"field name-in",type:"text",value:e.name,maxlength:"110","aria-label":"Name",autocomplete:"off",onkeydown:esc});
+  const num=qtyIn||h("input",{class:"field price-in qty-in",type:"text",inputmode:"numeric",value:String(q),maxlength:"4",placeholder:"1","aria-label":"Quantity to buy",autocomplete:"off",onkeydown:esc});
   const punits=[...AMOUNT_UNITS];const pcur=pr?pr.u:cu0;if(!punits.includes(pcur))punits.push(pcur);
   const p0=pr?pr.p.toFixed(2):"",s0=pr?fmtQty(pr.s):"1";
   const pin=h("input",{class:"field price-in",type:"text",inputmode:"decimal",value:p0,maxlength:"9",placeholder:"0.00","aria-label":"Package price",autocomplete:"off",onkeydown:esc});
@@ -1389,16 +1389,16 @@ function rowEditor(e,q){
   const pickBtn2=pickBtn;pickBtn2.classList.add("re-pick");
   return h("form",{class:"price-edit row-edit compact",onsubmit:ev=>{ev.preventDefault();save()}},
     h("div",{class:"re-fields"},
-      h("label",{class:"re-f re-name"},lab("Name"),name),
-      h("label",{class:"re-f re-qty"},lab("Qty"),num),
+      !nameIn&&h("label",{class:"re-f re-name"},lab("Name"),name),
+      !qtyIn&&h("label",{class:"re-f re-qty"},lab("Qty"),num),
       h("label",{class:"re-f re-cat"},lab("Category"),cat),
       !e.covered&&h("div",{class:"re-f re-price"},lab("Package price"),
         h("div",{class:"re-price-row"},h("span",{class:"pe-dollar","aria-hidden":"true",text:"$"}),pin,h("span",{class:"pe-per",text:"for"}),size,psel))),
-    !e.covered&&h("div",{class:"re-note"},h("span",{class:"pe-note",text:note}),
-      pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small re-reset",onclick:()=>resetPrice(e.name)},"Use best match")),
     !e.covered&&pickBox,
     h("div",{class:"re-actions"},
       !e.covered&&pickBtn2,
+      !e.covered&&pr&&(pr.src==="you"||pr.src==="linked")&&h("button",{type:"button",class:"btn small re-reset",onclick:()=>resetPrice(e.name)},"Use best match"),
+      !e.covered&&h("span",{class:"pe-note re-note-txt",text:note}),
       h("span",{class:"re-spacer"}),
       h("button",{type:"button",class:"btn small re-remove",onclick:()=>removeRow(e)},ico("x"),"Remove"),
       h("button",{type:"button",class:"btn small",onclick:close},"Cancel"),
@@ -1465,21 +1465,28 @@ function renderShop(){
     const pid=(e.extra?"x"+e.id:"i"+ck(e.key)),age=S.pop&&S.pop.id===pid?Date.now()-S.pop.at:1e9;
     const ed=S.rowEdit&&S.rowEdit.id===pid;
     const open=()=>{S.rowEdit=ed?null:{id:pid};S.pick=null;renderShop();if(!ed){const f=document.querySelector("li.editing .name-in");if(f)f.focus()}};
+    /* Editing: the name and the count become text boxes right in the row. */
+    const sub=ev=>{if(ev.key==="Enter"){ev.preventDefault();const f=ev.target.closest("li").querySelector("form.row-edit");if(f)f.requestSubmit()}else if(ev.key==="Escape"){S.rowEdit=null;S.pick=null;renderShop()}};
+    const nameIn=ed&&h("input",{class:"field name-in inline-name",type:"text",value:e.name,maxlength:"110","aria-label":"Name",autocomplete:"off",onkeydown:sub});
+    const qtyIn=ed&&h("input",{class:"field qty-in inline-qty",type:"text",inputmode:"numeric",value:String(buyCount(e)),maxlength:"4",placeholder:"1","aria-label":"Quantity to buy",autocomplete:"off",onkeydown:sub});
     return h("li",{class:"shop-item"+(e.done?" checked":"")+(ed?" editing":"")+(age<700?" pop":""),style:age<700?`--pop-delay:-${age}ms`:null},
-      h("div",{class:"item row3",onclick:ev=>{if(!ev.target.closest(".check-btn"))open()}},
+      h("div",{class:"item row3",onclick:ev=>{if(!ev.target.closest(".check-btn,input"))open()}},
         h("button",{type:"button",class:"check-btn","aria-pressed":e.done?"true":"false","aria-label":(e.done?"Uncheck ":"Check off ")+(e.extra?e.name:itemText(e)),onclick:()=>toggleItem(e)},
           h("span",{class:"box","aria-hidden":"true"},ico("check"))),
         ingArt(e.name,e.section),
+        ed?h("div",{class:"item-text name-edit"},nameIn,
+          h("span",{class:"from"},[amt&&`needs ${amt}`,e.extra?(amt?"":"Added by hand"):e.from.join(", ")].filter(Boolean).join(" · ")),
+          !e.covered&&storeLine(e,c)):
         h("button",{type:"button",class:"item-text name-btn"+(ed?" open":""),"aria-expanded":ed?"true":"false",
             "aria-label":`${e.name}${qty?", buy "+qty:""}${c!=null?", "+money(c):""}. Tap to edit`},
           h("span",{class:"name"},e.name,!e.done&&e.covered&&h("span",{class:"have-tag",text:"in pantry"}),
             !e.done&&part&&h("span",{class:"have-tag",text:`have ${amountText(e.have,e.unit)}`})),
           h("span",{class:"from"},[amt&&`needs ${amt}`,e.extra?(amt?"":"Added by hand"):e.from.join(", ")].filter(Boolean).join(" · ")),
           !e.covered&&storeLine(e,c)),
-        qty&&h("span",{class:"qty qty-btn","aria-hidden":"true",text:qty}),
+        ed?qtyIn:qty&&h("span",{class:"qty qty-btn","aria-hidden":"true",text:qty}),
         e.covered?null:h("span",{class:"price-btn row-price"+(c==null?" empty":""),"aria-hidden":"true"},
           c!=null?[h("span",{class:"pb-p",text:money(c)}),h("span",{class:"pb-u",text:priceSub(e)})]:h("span",{},ico("plus"),"Price"))),
-      ed&&rowEditor(e,buyCount(e)));
+      ed&&rowEditor(e,buyCount(e),nameIn,qtyIn));
   };
   if(!left)V.shopBody.append(h("div",{class:"ready"+(celebrate?" celebrate":""),role:"status"},
     tabArt("shop","basket","ready-art"),h("h3",{text:"You're ready to get cooking!"}),h("p",{text:"Everything on your list is in the basket."}),
