@@ -23,6 +23,7 @@ const ART = {
     garlic:     { file: "ing-garlic.png", aliases: ["garlic clove", "garlic powder", "granulated garlic", "garlic salt"] },
     tomato:     { file: "ing-tomato.png", aliases: ["roma tomato"] },
     "cherry tomato": { file: "ing-cherry-tomato.png", aliases: ["grape tomato"], keepWords: true },
+    "canned tomato": { file: "ing-canned-tomato.png", aliases: ["crushed tomato", "diced tomato", "san marzano tomato", "san marzano", "whole peeled tomato", "peeled tomato", "stewed tomato", "fire roasted tomato", "tomato puree", "tomato sauce", "passata", "can of tomato", "tinned tomato"], keepWords: true },
     potato:     { file: "ing-potato.png", aliases: ["russet potato"] },
     "red potato": { file: "ing-red-potato.png", aliases: ["new potato", "baby red potato"], keepWords: true },
     "yukon gold potato": { file: "ing-yukon-potato.png", aliases: ["yukon potato", "gold potato", "baby gold potato"], keepWords: true },
