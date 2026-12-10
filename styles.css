@@ -983,3 +983,13 @@ input.field.price-in.size-in{flex:0 0 4.5em;width:4.5em}
 /* ---------- Recipe notes (Dec 10) ---------- */
 .notes-sec{margin-top:18px}
 .detail-notes{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;padding:12px 14px;background:var(--card);border:1.5px dashed rgba(92,112,64,.45);border-radius:12px;line-height:1.5}
+
+/* ===== Recipe import layer (Dec 10): fill the Add recipe form from a link or pasted text ===== */
+.import-box{margin-top:12px;padding:12px 14px 14px;border:1.5px dashed var(--herb);border-radius:14px;background:var(--sage)}
+.import-box .lbl{margin-top:0}
+.import-box textarea.field{min-height:76px;resize:vertical;background:var(--card)}
+.import-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.import-row .btn{min-height:44px}
+.import-row .btn[disabled]{opacity:.7;cursor:progress}
+.import-ok{font-size:var(--fs-sm);color:var(--herb-deep);font-weight:600}
+.import-err{margin:8px 0 0;font-size:var(--fs-sm);color:var(--danger);font-weight:600}

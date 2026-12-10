@@ -1767,6 +1767,45 @@ async function uploadPhoto(blob){
   return sb.storage.from("recipe-images").getPublicUrl(path).data.publicUrl;
 }
 const emptyIng=()=>({qty:"",unit:"",name:"",section:"Other",auto:true});
+/* ---------- fill the recipe form from a link or pasted recipe ---------- */
+/* "1 (28 ounce) can crushed tomatoes" -> {qty:"1",unit:"can",name:"crushed tomatoes"}. */
+function ingFromLine(line){
+  let t=String(line||"").replace(/^[\s\-*•▢☐□◦‣]+/,"").replace(/\(([^()]*)\)/g," ").replace(/\s+,/g,",").replace(/\s+/g," ").trim();
+  t=t.replace(/^(\d+(?:[.\/]\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(?:-|–|to)\s*\d+(?:[.\/]\d+)?/,"$1");  // "2-3 cloves" -> "2 cloves"
+  const a=parseAmount(t);
+  if(!a||!a.rest)return{qty:"",unit:"",name:t.slice(0,120),section:"Other",auto:true};
+  return{qty:fmtQty(a.q),unit:a.u,name:a.rest.replace(/^of\s+/i,"").replace(/,\s*(divided|optional|to taste|or to taste|plus more.*|for (serving|garnish).*)$/i,"").slice(0,120),section:"Other",auto:true};
+}
+function applyImport(r){
+  if(r.title)F.title=r.title.slice(0,120);
+  const ings=(r.ingredients||[]).map(ingFromLine).filter(i=>i.name);
+  ings.forEach(i=>{i.section=guessSection(i.name)});
+  if(ings.length)F.ings=ings;
+  if(r.steps&&r.steps.length)F.steps=r.steps.join("\n");
+  if(r.notes&&!F.notes.trim())F.notes=r.notes.slice(0,2000);
+  if(r.tags&&r.tags.length&&!F.tags.trim())F.tags=r.tags.join(", ");
+  if(r.servings)F.serv=String(r.servings);
+  if(r.prep)F.prep=String(r.prep);
+  if(r.cook)F.cook=String(r.cook);
+  if(r.source&&/^https:\/\//.test(r.source))F.source=r.source;
+}
+async function runImport(){
+  const input=(F.importText||"").trim();
+  if(!input){F.importMsg="Paste a recipe link or the recipe text first.";renderForm();return}
+  F.importing=true;F.importMsg="";renderForm();
+  let msg="";
+  try{
+    const{data,error}=await sb.functions.invoke("recipe-import",{body:{input}});
+    if(error){
+      let body=null;try{body=error.context&&await error.context.json()}catch(_){}
+      msg=(body&&body.error)||"Couldn't read that recipe. Check your connection and try again.";
+    }else if(data&&data.recipe){
+      applyImport(data.recipe);F.importText="";F.importDone=true;
+    }else msg="Couldn't find a recipe there.";
+  }catch(e){msg="Couldn't read that recipe. Check your connection and try again."}
+  F.importing=false;F.importMsg=msg;renderForm();
+  if(!msg){const t=document.getElementById("f-title");if(t)t.scrollIntoView({block:"center"})}
+}
 function openForm(r){
   F=r?{id:r.id,title:r.title||"",source:r.source||"",tags:(r.tags||[]).join(", "),
         ings:(r.ingredients||[]).map(i=>({qty:fmtQty(i.qty),unit:i.unit||"",name:i.name||"",section:SECTIONS.includes(i.section)?i.section:"Other",auto:!SECTIONS.includes(i.section)||i.section==="Other"})),
@@ -1792,6 +1831,13 @@ function renderForm(){
   });
   sheet.replaceChildren(
     h("div",{class:"sheet-head"},h("h2",{text:F.id?"Edit recipe":"Add recipe"}),btn("small","x","Cancel",{onclick:()=>{F.id?openDetail(F.id):closeOverlay()}})),
+    !F.id&&h("div",{class:"import-box"},
+      h("label",{class:"lbl",for:"f-import"},"Fill in from a link or pasted recipe",
+        h("textarea",{class:"field",id:"f-import",rows:"3",placeholder:"Paste a recipe link, or copy the whole recipe and paste it here",value:F.importText||"",oninput:e=>{F.importText=e.target.value}})),
+      h("div",{class:"import-row"},
+        btn("primary","sparkles",F.importing?"Reading recipe…":"Fill in recipe",{onclick:runImport,disabled:F.importing}),
+        F.importDone&&!F.importMsg&&h("span",{class:"import-ok",text:"Filled in below. Check it over before saving."})),
+      F.importMsg&&h("p",{class:"import-err",role:"alert",text:F.importMsg})),
     h("label",{class:"lbl",for:"f-title"},"Title",bind(h("input",{class:"field",id:"f-title",value:F.title}),"title")),
     h("label",{class:"lbl",for:"f-tags"},"Tags, separated by commas",bind(h("input",{class:"field",id:"f-tags",placeholder:"dinner, chicken, quick",value:F.tags}),"tags")),
     h("label",{class:"lbl",for:"f-sides"},"Side dishes (optional)",bind(h("input",{class:"field",id:"f-sides",placeholder:"mashed potatoes, peas",value:F.sides}),"sides")),
