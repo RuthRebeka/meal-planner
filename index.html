@@ -233,7 +233,7 @@ async function loadAll(){
     S.frOut=(fr.data||[]).filter(x=>x.status==="pending"&&x.requester===S.me).map(x=>x.addressee);
     S.sharedWeeks=new Set((sw.data||[]).map(x=>x.user_id+"|"+x.week_start));
     S.photos={};(ph.data||[]).forEach(x=>{if(imgSrc(x.url))(S.photos[x.recipe_id]=S.photos[x.recipe_id]||[]).push({id:x.id,url:x.url,user:x.user_id,at:Date.parse(x.created_at)||0})});
-    S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
+    S.recipes=rec.data.map(r=>({id:r.id,title:r.title,source:r.source||"",image:r.image||"",sides:r.sides||"",notes:r.notes||"",prep:r.prep_minutes||null,cook:r.cook_minutes||null,servings:r.servings||null,tags:r.tags||[],ingredients:r.ingredients||[],steps:r.steps||[],author:r.author,sample:!r.author,createdAt:Date.parse(r.created_at)||0}));
     S.byId=Object.fromEntries(S.recipes.map(r=>[r.id,r]));
     const m={};rat.data.forEach(x=>{(m[x.recipe_id]=m[x.recipe_id]||{})[x.user_id]=Number(x.stars)});S.rmap=m;
     S.names={};prof.data.forEach(p=>{S.names[p.id]=p.display_name||""});
@@ -1622,6 +1622,7 @@ function renderDetail(){
       h("span",{class:"ing-name"},i.name,pantryTag(i,k))))):h("p",{class:"hint",text:"No ingredients saved."}),
     h("h3",{text:"Instructions"}),
     (r.steps||[]).length?h("ol",{class:"steps"},(r.steps||[]).map(st=>h("li",{},h("span",{text:st})))):h("p",{class:"hint",text:"No steps saved."}),
+    r.notes&&h("section",{class:"notes-sec"},h("h3",{text:"Notes"}),h("p",{class:"detail-notes",text:r.notes})),
     photoSection(r),
     (canEdit(r))&&h("div",{class:"row owner-row"},
       btn("","pencil","Edit",{onclick:()=>openForm(r)}),
@@ -1769,8 +1770,8 @@ const emptyIng=()=>({qty:"",unit:"",name:"",section:"Other",auto:true});
 function openForm(r){
   F=r?{id:r.id,title:r.title||"",source:r.source||"",tags:(r.tags||[]).join(", "),
         ings:(r.ingredients||[]).map(i=>({qty:fmtQty(i.qty),unit:i.unit||"",name:i.name||"",section:SECTIONS.includes(i.section)?i.section:"Other",auto:!SECTIONS.includes(i.section)||i.section==="Other"})),
-        steps:(r.steps||[]).join("\n"),sides:r.sides||"",prep:r.prep?String(r.prep):"",cook:r.cook?String(r.cook):"",serv:r.servings?String(r.servings):""}
-     :{id:null,title:"",source:"",tags:"",ings:[emptyIng(),emptyIng(),emptyIng()],steps:"",sides:"",prep:"",cook:"",serv:""};
+        steps:(r.steps||[]).join("\n"),sides:r.sides||"",notes:r.notes||"",prep:r.prep?String(r.prep):"",cook:r.cook?String(r.cook):"",serv:r.servings?String(r.servings):""}
+     :{id:null,title:"",source:"",tags:"",ings:[emptyIng(),emptyIng(),emptyIng()],steps:"",sides:"",notes:"",prep:"",cook:"",serv:""};
   openOverlay("form");renderForm();document.getElementById("sheet").scrollTop=0;
 }
 function bind(el,key){el.addEventListener("input",()=>{F[key]=el.value});return el}
@@ -1803,6 +1804,7 @@ function renderForm(){
     h("h3",{text:"Ingredients"}),ingBox,
     btn("small","plus","Add ingredient",{onclick:()=>{F.ings.push(emptyIng());renderForm()}}),
     h("label",{class:"lbl",for:"f-steps"},"Steps, one per line",bind(h("textarea",{class:"field",id:"f-steps",style:"min-height:140px",value:F.steps}),"steps")),
+    h("label",{class:"lbl",for:"f-notes"},"Notes (optional)",bind(h("textarea",{class:"field",id:"f-notes",style:"min-height:100px",maxlength:"2000",placeholder:"Tips, swaps, what to do differently next time",value:F.notes}),"notes")),
     h("div",{class:"row",style:"margin-top:18px"},
       btn("primary","check","Save recipe",{onclick:saveRecipe}),
       btn("","x","Cancel",{onclick:()=>{F.id?openDetail(F.id):closeOverlay()}})));
@@ -1815,6 +1817,7 @@ async function saveRecipe(){
     title:title.slice(0,120),
     source:httpsOnly(F.source.trim()),
     sides:F.sides.trim().slice(0,160),
+    notes:F.notes.trim().slice(0,2000)||null,
     prep_minutes:posInt(F.prep,9999),cook_minutes:posInt(F.cook,9999),servings:posInt(F.serv,999),
     tags:F.tags.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,8),
     ingredients:F.ings.map(i=>({qty:parseQty(i.qty),unit:i.unit.trim(),name:i.name.trim(),section:i.auto&&i.name.trim()?guessSection(i.name):i.section})).filter(i=>i.name),
