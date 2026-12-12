@@ -1888,7 +1888,16 @@ async function usePantry(r,k){
   renderDetail();
 }
 function useBox(r,k){
-  const ch=pantryUse(r,k);if(!ch.length)return null;const armed=Date.now()-useArm<4000;
+  const ch=pantryUse(r,k);
+  /* Always show the button, so it never seems to vanish. When nothing can be taken, say why. */
+  if(!ch.length){
+    const seen=new Set(),noAmt=[];
+    for(const i of ingsFor(r)){if(!i||!i.name)continue;const key=pantryKey(i.name),p=key&&S.pantry.find(x=>pantryKey(x.name)===key);
+      if(p&&!seen.has(p.id)){seen.add(p.id);noAmt.push(p.name)}}
+    return h("div",{class:"use-pantry"},btn("","package","Cooked it? Take from pantry",{disabled:true}),
+      h("p",{class:"hint",text:noAmt.length?`Nothing to take yet. Give ${noAmt.slice(0,4).join(", ")}${noAmt.length>4?" and more":""} an amount in your Pantry that fits this recipe (like "2 cups" or "1 lb").`:"None of this recipe's ingredients are in your pantry."}));
+  }
+  const armed=Date.now()-useArm<4000;
   return h("div",{class:"use-pantry"},
     btn(armed?"primary":"","package",armed?`Tap again to take ${ch.length} from pantry`:"Cooked it? Take from pantry",{onclick:()=>usePantry(r,k)}),
     h("p",{class:"hint",text:"Uses "+ch.map(o=>`${o.p.name} (${o.left<=1e-3?"used up":amountText(Math.round(o.left*100)/100,o.a.u)+" left"})`).join(", ")}));
